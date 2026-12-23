@@ -48,11 +48,17 @@ Then, every time you want to publish:
 npm run deploy
 ```
 
-The address is <https://musfikur-creative-studio.pages.dev>. The project name is set in `wrangler.toml`.
+The Cloudflare project already exists, so this only uploads a new version. The address is <https://musfikur-creative-studio.pages.dev>. The project name is set in `wrangler.toml`.
 
 This project uses *Direct Upload*: publishing happens when you run the command. Cloudflare cannot switch a Direct Upload
 project to automatic GitHub publishing later. If you want that, create a new Pages project connected to GitHub, with
 build command `npm run build` and output folder `dist`.
+
+To run the browser tests against the live site:
+
+```bat
+set E2E_BASE_URL=https://musfikur-creative-studio.pages.dev&& npx playwright test
+```
 
 ## Put it on GitHub
 

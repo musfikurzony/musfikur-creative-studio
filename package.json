@@ -17,7 +17,7 @@
     "test:watch": "vitest",
     "e2e": "playwright test",
     "check": "npm run lint && npm run test && npm run build",
-    "deploy": "npm run build && wrangler pages deploy"
+    "deploy": "npm run build && wrangler pages deploy --branch main"
   },
   "dependencies": {
     "@fontsource-variable/archivo": "^5.3.1",
