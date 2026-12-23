@@ -69,12 +69,12 @@ describe('migrations', () => {
   it('opens version 1 projects, whose clips had no fades', () => {
     const clip = { id: 'c', trackId: 't', assetId: 'a', start: 5, duration: 10, sourceStart: 0 };
     const opened = parseProject({ ...project(), schemaVersion: 1, clips: [clip] });
-    expect(opened.clips).toEqual([{ ...clip, fadeIn: 0, fadeOut: 0, reversed: false, gain: 0, speed: 1, keepPitch: true, pitch: 0 }]);
+    expect(opened.clips).toEqual([{ ...clip, fadeIn: 0, fadeOut: 0, reversed: false, gain: 0, speed: 1, keepPitch: true, pitch: 0, still: false, muted: false }]);
   });
 
   it('opens version 2 projects, whose tracks had no volume', () => {
     const track = { id: 't', kind: 'audio', name: 'Audio 1', muted: true, solo: false, locked: false };
-    expect(parseProject({ ...project(), schemaVersion: 2, tracks: [track] }).tracks).toEqual([{ ...track, volume: 0, pan: 0 }]);
+    expect(parseProject({ ...project(), schemaVersion: 2, tracks: [track] }).tracks).toEqual([{ ...track, volume: 0, pan: 0, hidden: false }]);
   });
 
   it('opens version 4 projects, which had no audio export settings', () => {

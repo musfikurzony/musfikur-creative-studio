@@ -1,4 +1,4 @@
-import { ArrowDown, ArrowUp, GripVertical, Lock, LockOpen, Trash2 } from 'lucide-react';
+import { ArrowDown, ArrowUp, Eye, EyeOff, GripVertical, Lock, LockOpen, Trash2 } from 'lucide-react';
 import { useRef, type PointerEvent, type ReactNode } from 'react';
 import { ActionMenu } from '@/components/ui/ActionMenu';
 import { buttonClass } from '@/components/ui/buttonStyles';
@@ -8,7 +8,7 @@ import { Tip } from '@/components/ui/Tip';
 import type { Project } from '@/core/project/schema';
 import { MAX_VOLUME, MIN_VOLUME } from '@/core/timeline/mix';
 import type { Track } from '@/core/timeline/timeline';
-import { audioTracks, moveTrack, removeTrack, updateTrack } from '@/core/timeline/tracks';
+import { moveTrack, removeTrack, tracksOf, updateTrack } from '@/core/timeline/tracks';
 import { useEditorStore } from '@/stores/editorStore';
 import { usePlaybackStore } from '@/stores/playbackStore';
 import { applyEdit } from './editCommands';
@@ -27,13 +27,19 @@ interface Props {
 
 /** A track's name and mixing controls. Stays in view while the timeline scrolls sideways. */
 export function TrackHeader({ project, track, active, width, trackAt, onDropTarget }: Props) {
-  const tracks = audioTracks(project);
+  const tracks = tracksOf(project, track.kind);
   const index = tracks.indexOf(track);
   const dragging = useRef(false);
   const change = (label: string, next: Partial<Track>) => applyEdit(project.id, label, (p) => updateTrack(p, track.id, next));
   const preview = (next: Partial<Track>) =>
     usePlaybackStore.getState().setTracks(project.tracks.map((t) => (t.id === track.id ? { ...t, ...next } : t)));
   const move = (to: number) => void applyEdit(project.id, 'Move track', (p) => moveTrack(p, track.id, to));
+
+  // Tracks only change places with their own kind.
+  const targetAt = (clientY: number) => {
+    const target = trackAt(clientY);
+    return target?.kind === track.kind ? target : undefined;
+  };
 
   const drag = {
     onPointerDown(event: PointerEvent<HTMLElement>) {
@@ -42,13 +48,13 @@ export function TrackHeader({ project, track, active, width, trackAt, onDropTarg
       event.currentTarget.setPointerCapture(event.pointerId);
     },
     onPointerMove(event: PointerEvent<HTMLElement>) {
-      if (dragging.current) onDropTarget(trackAt(event.clientY)?.id);
+      if (dragging.current) onDropTarget(targetAt(event.clientY)?.id);
     },
     onPointerUp(event: PointerEvent<HTMLElement>) {
       if (!dragging.current) return;
       dragging.current = false;
       onDropTarget(undefined);
-      const target = trackAt(event.clientY);
+      const target = targetAt(event.clientY);
       if (target && target.id !== track.id) move(tracks.indexOf(target));
     },
     onPointerCancel() {
@@ -91,6 +97,11 @@ export function TrackHeader({ project, track, active, width, trackAt, onDropTarg
           else event.currentTarget.value = track.name;
         }}
       />
+      {track.kind === 'video' && (
+        <Toggle label="Hide picture" pressed={track.hidden} className="aria-pressed:bg-danger aria-pressed:text-bg" onClick={() => void change('Hide picture', { hidden: !track.hidden })}>
+          {track.hidden ? <EyeOff size={14} aria-hidden="true" /> : <Eye size={14} aria-hidden="true" />}
+        </Toggle>
+      )}
       <Toggle label="Mute" pressed={track.muted} className="aria-pressed:bg-danger aria-pressed:text-bg" onClick={() => void change('Mute', { muted: !track.muted })}>
         M
       </Toggle>
@@ -113,7 +124,7 @@ export function TrackHeader({ project, track, active, width, trackAt, onDropTarg
         onCommit={(volume) => change('Volume', { volume })}
       />
       <span className="ml-1 hidden w-14 text-[12px] text-muted tabular-nums sm:block">{formatVolume(track.volume)}</span>
-      <span aria-hidden="true" className="ml-1 text-[11px] text-muted">
+      <span aria-hidden="true" className="ml-1 text-[11px] text-muted max-sm:hidden">
         L
       </span>
       <Slider
@@ -129,7 +140,7 @@ export function TrackHeader({ project, track, active, width, trackAt, onDropTarg
         onPreview={(pan) => preview({ pan })}
         onCommit={(pan) => change('Pan', { pan })}
       />
-      <span aria-hidden="true" className="text-[11px] text-muted">
+      <span aria-hidden="true" className="text-[11px] text-muted max-sm:hidden">
         R
       </span>
       <ActionMenu

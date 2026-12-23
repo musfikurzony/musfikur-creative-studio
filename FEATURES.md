@@ -92,6 +92,18 @@ Status: **Done** means built and tested. **Planned** means not built.
 | Clipping warning | After an export whose peaks were cut off |
 | Add to project media | Use an export as a new sound, for example to join different recordings |
 
+## Done (Phase 8)
+
+| Feature | Notes |
+|---|---|
+| Video and images on the timeline | Several video tracks in front of each other. Move, trim, split, join, copy, delete, reverse, speed and undo work as for sound |
+| Preview | Follows the sound, while playing, jumping and dragging the playhead. Frame by frame, and full screen |
+| Pictures on clips | Made in the background, only for what is on screen |
+| Sound of videos | Stays with its picture. Detach it to edit it by itself, switch it off, or use only the sound in Audio Studio |
+| Dissolve | Where two clips overlap |
+| Animated GIFs | Move and repeat, in browsers with ImageDecoder. Others show the first picture |
+| Browsers without frame decoding | Fall back to the built-in player, with fewer frames per second |
+
 ## Pending (part of the interface, not built yet)
 
 | Feature | Phase |
@@ -102,7 +114,6 @@ Status: **Done** means built and tested. **Planned** means not built.
 
 | Area | Phase |
 |---|---|
-| Video preview and timeline | 8 |
 | Video editing | 9 |
 | Text, transitions, effects | 10 |
 | Combined audio and video editing | 11 |

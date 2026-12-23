@@ -1,16 +1,24 @@
 import { useEffect } from 'react';
 import { cx } from '@/components/ui/cx';
-import type { Clip } from '@/core/timeline/timeline';
+import { hasSound, type Clip } from '@/core/timeline/timeline';
 import { microsToSeconds } from '@/core/time/micros';
 import { formatDuration } from '@/features/media/formatMedia';
 import { useWaveformStore } from '@/stores/waveformStore';
+import { FilmstripCanvas } from './FilmstripCanvas';
 import type { Grip } from './useClipGestures';
 import { WaveformCanvas } from './WaveformCanvas';
+
+/** What the timeline shows of a file. */
+export interface ClipMedia {
+  name: string;
+  /** Undefined when it is only used for its sound. */
+  picture: { isImage: boolean; aspect: number } | undefined;
+}
 
 interface Props {
   /** With crossfades worked out, as from audibleClips. */
   clip: Clip;
-  name: string;
+  media: ClipMedia;
   zoom: number;
   visibleFrom: number;
   visibleTo: number;
@@ -24,7 +32,7 @@ const TITLE_HEIGHT = 24;
 /** Narrower clips have no room for handles. Zoom in to reach them. */
 const MIN_WIDTH_FOR_HANDLES = 36;
 
-export function AudioClip({ clip, name, zoom, visibleFrom, visibleTo, height, selected, locked }: Props) {
+export function ClipView({ clip, media: { name, picture }, zoom, visibleFrom, visibleTo, height, selected, locked }: Props) {
   const assetId = clip.assetId ?? '';
   const entry = useWaveformStore((state) => state.waveforms[assetId]);
   const left = microsToSeconds(clip.start) * zoom;
@@ -33,11 +41,14 @@ export function AudioClip({ clip, name, zoom, visibleFrom, visibleTo, height, se
   const from = Math.max(0, visibleFrom - 200 - left);
   const to = Math.min(width, visibleTo + 200 - left);
   const visible = to > from;
+  const audible = hasSound(clip);
+  const bodyHeight = height - TITLE_HEIGHT - 4;
+  const pictureHeight = !picture ? 0 : audible ? Math.round(bodyHeight * 0.62) : bodyHeight;
   const labelLeft = Math.max(0, visibleFrom - left);
 
   useEffect(() => {
-    if (visible && assetId) useWaveformStore.getState().load(assetId);
-  }, [visible, assetId]);
+    if (visible && assetId && audible) useWaveformStore.getState().load(assetId);
+  }, [visible, assetId, audible]);
 
   return (
     <div data-clip-id={clip.id} className="group absolute top-0" style={{ left, width, height }}>
@@ -48,7 +59,10 @@ export function AudioClip({ clip, name, zoom, visibleFrom, visibleTo, height, se
         aria-label={`${name}, ${formatDuration(clip.duration)}, starts at ${formatDuration(clip.start)}${clip.reversed ? ', reversed' : ''}`}
         className={cx(
           'absolute inset-0 cursor-text rounded-md border -outline-offset-2',
-          selected ? 'border-ink bg-audio/25' : 'border-audio/50 bg-audio/12 group-hover:bg-audio/18',
+          selected && 'border-ink',
+          picture
+            ? selected ? 'bg-video/25' : 'border-video/50 bg-video/12 group-hover:bg-video/18'
+            : selected ? 'bg-audio/25' : 'border-audio/50 bg-audio/12 group-hover:bg-audio/18',
         )}
       />
       {visible && (
@@ -57,7 +71,8 @@ export function AudioClip({ clip, name, zoom, visibleFrom, visibleTo, height, se
           <div
             data-grip={locked ? undefined : ('move' satisfies Grip)}
             className={cx(
-              'absolute inset-x-0 top-0 overflow-hidden rounded-t-md bg-audio/20 select-none',
+              'absolute inset-x-0 top-0 overflow-hidden rounded-t-md select-none',
+              picture ? 'bg-video/20' : 'bg-audio/20',
               locked ? 'pointer-events-none' : 'cursor-grab touch-none active:cursor-grabbing',
             )}
             style={{ height: TITLE_HEIGHT }}
@@ -70,7 +85,12 @@ export function AudioClip({ clip, name, zoom, visibleFrom, visibleTo, height, se
               {name}
             </span>
           </div>
-          <span className="pointer-events-none absolute text-audio" style={{ left: from, top: TITLE_HEIGHT }}>
+          {picture && (
+            <span className="pointer-events-none absolute" style={{ left: from, top: TITLE_HEIGHT }}>
+              <FilmstripCanvas clip={clip} {...picture} from={from} to={to} zoom={zoom} height={pictureHeight} />
+            </span>
+          )}
+          {audible && <span className="pointer-events-none absolute text-audio" style={{ left: from, top: TITLE_HEIGHT + pictureHeight }}>
             {entry?.status === 'ready' ? (
               <WaveformCanvas
                 waveform={entry.waveform}
@@ -78,7 +98,7 @@ export function AudioClip({ clip, name, zoom, visibleFrom, visibleTo, height, se
                 from={from / zoom}
                 zoom={zoom}
                 width={to - from}
-                height={height - TITLE_HEIGHT - 4}
+                height={bodyHeight - pictureHeight}
               />
             ) : (
               <span className={cx('block truncate px-2 text-[12px]', entry?.status === 'failed' ? 'text-danger' : 'text-muted')} style={{ maxWidth: to - from }}>
@@ -87,7 +107,7 @@ export function AudioClip({ clip, name, zoom, visibleFrom, visibleTo, height, se
                   : `Reading sound… ${entry?.progress ? `${Math.round(entry.progress * 100)}%` : ''}`}
               </span>
             )}
-          </span>
+          </span>}
           {!locked && width >= MIN_WIDTH_FOR_HANDLES && (
             <>
               <TrimHandle grip="trim-start" selected={selected} />

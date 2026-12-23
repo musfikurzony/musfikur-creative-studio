@@ -7,22 +7,30 @@ import type { Track } from './timeline';
 const MAX_TRACKS = 32;
 const MAX_TRACK_NAME = 40;
 
-export const audioTracks = (project: Pick<Project, 'tracks'>): Track[] => project.tracks.filter((track) => track.kind === 'audio');
+export type TrackKind = Track['kind'];
+const NAMES: Record<TrackKind, string> = { audio: 'Audio', video: 'Video', text: 'Text' };
 
-/** The chosen audio track, or the first one when the choice is gone. */
-export const findAudioTrack = (project: Pick<Project, 'tracks'>, trackId?: string): Track | undefined => {
-  const tracks = audioTracks(project);
+export const tracksOf = (project: Pick<Project, 'tracks'>, kind: TrackKind): Track[] => project.tracks.filter((track) => track.kind === kind);
+
+/** In the order they are shown: picture above sound. The topmost picture track is in front of the others. */
+export const shownTracks = (project: Pick<Project, 'tracks'>): Track[] => [...tracksOf(project, 'video'), ...tracksOf(project, 'audio')];
+
+/** The chosen track, or the first one when the choice is gone or of another kind. */
+export const findTrack = (project: Pick<Project, 'tracks'>, trackId?: string, kind?: TrackKind): Track | undefined => {
+  const tracks = kind ? tracksOf(project, kind) : shownTracks(project);
   return tracks.find((track) => track.id === trackId) ?? tracks[0];
 };
 
-export function addTrack(project: Project): { project: Project; track: Track } {
-  const tracks = audioTracks(project);
-  if (tracks.length >= MAX_TRACKS) throw new EditError(`A project can have up to ${MAX_TRACKS} audio tracks.`);
+/** A new picture track goes in front of the others, a new audio track below them. */
+export function addTrack(project: Project, kind: TrackKind = 'audio'): { project: Project; track: Track } {
+  const tracks = tracksOf(project, kind);
+  const label = NAMES[kind];
+  if (tracks.length >= MAX_TRACKS) throw new EditError(`A project can have up to ${MAX_TRACKS} ${label.toLowerCase()} tracks.`);
   const names = new Set(tracks.map((track) => track.name));
   let number = tracks.length + 1;
-  while (names.has(`Audio ${number}`)) number += 1;
-  const track: Track = { id: createId(), kind: 'audio', name: `Audio ${number}`, muted: false, solo: false, locked: false, volume: 0, pan: 0 };
-  return { project: { ...project, tracks: [...project.tracks, track] }, track };
+  while (names.has(`${label} ${number}`)) number += 1;
+  const track: Track = { id: createId(), kind, name: `${label} ${number}`, muted: false, solo: false, locked: false, hidden: false, volume: 0, pan: 0 };
+  return { project: { ...project, tracks: kind === 'audio' ? [...project.tracks, track] : [track, ...project.tracks] }, track };
 }
 
 export function updateTrack(project: Project, trackId: string, change: Partial<Omit<Track, 'id' | 'kind'>>): EditResult {
@@ -45,14 +53,14 @@ export function removeTrack(project: Project, trackId: string): EditResult {
   };
 }
 
-/** Moves a track so that it ends up at `index` among the audio tracks. */
+/** Moves a track so that it ends up at `index` among the tracks of its kind. */
 export function moveTrack(project: Project, trackId: string, index: number): EditResult {
-  const tracks = audioTracks(project);
-  const track = tracks.find((t) => t.id === trackId);
+  const track = project.tracks.find((t) => t.id === trackId);
   if (!track) return { project };
+  const tracks = tracksOf(project, track.kind);
   const order = tracks.filter((t) => t !== track);
   order.splice(Math.max(0, Math.min(order.length, index)), 0, track);
   let next = 0;
   // Other kinds of tracks keep their places.
-  return { project: { ...project, tracks: project.tracks.map((t) => (t.kind === 'audio' ? (order[next++] as Track) : t)) } };
+  return { project: { ...project, tracks: project.tracks.map((t) => (t.kind === track.kind ? (order[next++] as Track) : t)) } };
 }

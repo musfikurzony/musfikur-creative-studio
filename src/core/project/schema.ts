@@ -6,7 +6,7 @@ import type { Micros } from '../time/micros';
 z.config({ jitless: true });
 
 /**
- * The shared project format, version 5. This file is the single source of truth:
+ * The shared project format, version 6. This file is the single source of truth:
  * TypeScript types are derived from it and stored data is checked against it.
  *
  * Changing the shape of a saved project means raising CURRENT_SCHEMA_VERSION and
@@ -14,7 +14,7 @@ z.config({ jitless: true });
  *
  * Projects only reference media. The files themselves are stored separately and never modified.
  */
-export const CURRENT_SCHEMA_VERSION = 5;
+export const CURRENT_SCHEMA_VERSION = 6;
 
 export const MIN_CANVAS = 16;
 export const MAX_CANVAS = 7680;
@@ -54,6 +54,8 @@ const trackSchema = z.object({
   muted: z.boolean(),
   solo: z.boolean(),
   locked: z.boolean(),
+  /** Leaves out the picture of a video track. Its sound has `muted`. */
+  hidden: z.boolean(),
   /** In decibels. The lowest value is silence. */
   volume: z.number().min(-60).max(12),
   /** -1 is left, 1 is right. */
@@ -73,6 +75,10 @@ const clipSchema = z.object({
   fadeOut: positiveTime,
   /** Plays the same part of the source backwards. */
   reversed: z.boolean(),
+  /** One picture for the whole clip: an image, or a single frame of a video. It has no sound and can be any length. */
+  still: z.boolean(),
+  /** Leaves out the sound of this clip. */
+  muted: z.boolean(),
   /** In decibels. */
   gain: z.number().min(-60).max(36),
   /** 2 plays twice as fast. The part of the file that is used is as long as duration times speed. */

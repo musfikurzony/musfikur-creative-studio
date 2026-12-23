@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 import type { MediaItem } from '../media/schema';
-import { PLAIN_SOUND } from '../timeline/timeline';
+import { PLAIN_CLIP } from '../timeline/timeline';
 import { micros } from '../time/micros';
 import { addAssets, removeAsset } from './assets';
 import { createProject } from './createProject';
@@ -27,6 +27,6 @@ it('removes a file unless the timeline uses it', () => {
   const withSong = addAssets(project, [song]);
   expect(removeAsset(withSong, 'song').assets).toEqual([]);
   const zero = micros(0);
-  const clip = { id: 'c', trackId: 't', assetId: 'song', start: zero, duration: micros(5), sourceStart: zero, fadeIn: zero, fadeOut: zero, reversed: false, ...PLAIN_SOUND };
+  const clip = { id: 'c', trackId: 't', assetId: 'song', start: zero, duration: micros(5), ...PLAIN_CLIP };
   expect(() => removeAsset({ ...withSong, clips: [clip] }, 'song')).toThrow('Remove its clips first');
 });

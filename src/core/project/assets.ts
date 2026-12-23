@@ -1,5 +1,6 @@
 import { EditError } from './EditError';
 import type { MediaItem } from '../media/schema';
+import { sourceLength } from '../timeline/timeline';
 import type { Project } from './schema';
 
 type Asset = Project['assets'][number];
@@ -26,7 +27,7 @@ export function replaceAsset(project: Project, assetId: string, item: MediaItem)
   if (!old) throw new EditError('This file is no longer part of the project.');
   if (old.kind !== item.kind) throw new EditError(`Choose ${old.kind === 'image' ? 'an image' : `${old.kind === 'audio' ? 'an' : 'a'} ${old.kind} file`} to replace this one.`);
   const needed = project.clips.reduce(
-    (end, clip) => (clip.assetId === assetId ? Math.max(end, clip.sourceStart + clip.duration) : end),
+    (end, clip) => (clip.assetId === assetId ? Math.max(end, clip.sourceStart + sourceLength(clip)) : end),
     0,
   );
   // Different encoders round lengths a little differently.

@@ -26,6 +26,9 @@ interface PlaybackState {
   seek(position: Micros): void;
   /** Read this on every animation frame. It is not state, so nothing re-renders. */
   getPosition(): Micros;
+  /** While the playhead is dragged, the picture follows it but the sound does not. */
+  setScrub(position: Micros | undefined): void;
+  getScrub(): Micros | undefined;
   dispose(): void;
 }
 
@@ -50,6 +53,7 @@ export const engine: PlaybackEngine = new PlaybackEngine(
 );
 
 export const usePlaybackStore = create<PlaybackState>()((set, get) => {
+  let scrub: Micros | undefined;
   return {
     status: 'stopped',
     jumps: 0,
@@ -80,6 +84,11 @@ export const usePlaybackStore = create<PlaybackState>()((set, get) => {
       set(({ jumps }) => ({ jumps: jumps + 1 }));
     },
     getPosition: () => engine.getPosition(),
-    dispose: () => engine.dispose(),
+    setScrub: (position) => void (scrub = position),
+    getScrub: () => scrub,
+    dispose: () => {
+      scrub = undefined;
+      engine.dispose();
+    },
   };
 });

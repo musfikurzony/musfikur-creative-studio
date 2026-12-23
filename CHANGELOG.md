@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.8.0 (2026-12-23), Phase 8: video preview and timeline
+
+- Put videos, images and GIFs on video tracks, with pictures along each clip
+- A preview that stays in sync with the sound, with frame steps and full screen
+- Videos keep their own sound, which can be detached or switched off
+- Use the sound of a video in Audio Studio
+- Overlapping clips dissolve
+- Project format version 6. Older projects are converted when opened
+
 ## 0.7.0 (2026-12-23), Phase 7: audio export
 
 - Export WAV, MP3 and FLAC, and M4A or Ogg Opus where the browser supports it

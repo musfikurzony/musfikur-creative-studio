@@ -14,7 +14,7 @@ export interface TrackMix {
 
 /** What each track contributes to the sound. While any track is soloed, only soloed tracks are heard. */
 export function mixTracks(tracks: readonly Track[]): Map<string, TrackMix> {
-  const anySolo = tracks.some((track) => track.kind === 'audio' && track.solo);
+  const anySolo = tracks.some((track) => track.kind !== 'text' && track.solo);
   return new Map(
     tracks.map((track) => {
       const heard = !track.muted && (!anySolo || track.solo);

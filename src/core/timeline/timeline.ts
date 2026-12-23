@@ -4,11 +4,25 @@ import { micros, type Micros } from '../time/micros';
 export type Clip = Project['clips'][number];
 export type Track = Project['tracks'][number];
 
-/** The sound of a file as it is. */
-export const PLAIN_SOUND = { gain: 0, speed: 1, keepPitch: true, pitch: 0 } satisfies Partial<Clip>;
+/** A file from its beginning, as it is. */
+export const PLAIN_CLIP: Omit<Clip, 'id' | 'trackId' | 'assetId' | 'start' | 'duration'> = {
+  sourceStart: 0 as Micros,
+  fadeIn: 0 as Micros,
+  fadeOut: 0 as Micros,
+  reversed: false,
+  still: false,
+  muted: false,
+  gain: 0,
+  speed: 1,
+  keepPitch: true,
+  pitch: 0,
+};
 
 /** How much of the file a clip uses. */
-export const sourceLength = ({ duration, speed }: Pick<Clip, 'duration' | 'speed'>): number => duration * speed;
+export const sourceLength = ({ duration, speed, still }: Pick<Clip, 'duration' | 'speed'> & Partial<Pick<Clip, 'still'>>): number => (still ? 0 : duration * speed);
+
+export const hasSound = <T extends Pick<Clip, 'muted' | 'still' | 'assetId'>>(clip: T): clip is T & { assetId: string } =>
+  !clip.muted && !clip.still && clip.assetId !== null;
 
 export const clipEnd = (clip: Clip): Micros => micros(clip.start + clip.duration);
 

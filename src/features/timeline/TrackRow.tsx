@@ -3,7 +3,7 @@ import { cx } from '@/components/ui/cx';
 import type { Clip, Track } from '@/core/timeline/timeline';
 import { microsToSeconds } from '@/core/time/micros';
 import { useEditorStore } from '@/stores/editorStore';
-import { AudioClip } from './AudioClip';
+import { ClipView, type ClipMedia } from './ClipView';
 
 /** With more than one track, clips are lower so that several fit on the screen. */
 const CLIP_HEIGHT = { alone: 136, shared: 92 };
@@ -14,19 +14,24 @@ interface Props {
   /** Whether this is the only track. */
   alone: boolean;
   active: boolean;
-  heard: boolean;
+  /** Not seen or heard. */
+  dimmed: boolean;
   isDropTarget: boolean;
   clips: readonly Clip[];
-  names: ReadonlyMap<string, string>;
+  media: ReadonlyMap<string, ClipMedia>;
   view: { zoom: number; from: number; to: number };
   onClick(event: MouseEvent<HTMLElement>): void;
   handlers: Record<'onPointerDown' | 'onPointerMove' | 'onPointerUp' | 'onPointerCancel', (event: PointerEvent<HTMLElement>) => void>;
 }
 
-export function TrackRow({ track, header, alone, active, heard, isDropTarget, clips, names, view, onClick, handlers }: Props) {
+export function TrackRow({ track, header, alone, active, dimmed, isDropTarget, clips, media, view, onClick, handlers }: Props) {
   const clipId = useEditorStore((state) => state.clipId);
   const range = useEditorStore((state) => state.range);
   const { zoom, from, to } = view;
+  const mediaOf = (clip: Clip): ClipMedia => {
+    const { name = 'Missing file', picture } = media.get(clip.assetId ?? '') ?? {};
+    return { name, picture: track.kind === 'video' ? (picture ?? { isImage: clip.still, aspect: 16 / 9 }) : undefined };
+  };
   const height = alone ? CLIP_HEIGHT.alone : CLIP_HEIGHT.shared;
   return (
     <div
@@ -34,12 +39,12 @@ export function TrackRow({ track, header, alone, active, heard, isDropTarget, cl
       className={cx('border-b border-line pt-1.5 pb-2.5', active && !alone && 'bg-raised/50', isDropTarget && 'outline-2 -outline-offset-2 outline-video')}
     >
       {header}
-      <div data-testid="lane" className={cx('relative select-none', !heard && 'opacity-45')} style={{ height }} onClick={onClick} {...handlers}>
+      <div data-testid="lane" className={cx('relative select-none', dimmed && 'opacity-45')} style={{ height }} onClick={onClick} {...handlers}>
         {clips.map((clip) => (
-          <AudioClip
+          <ClipView
             key={clip.id}
             clip={clip}
-            name={names.get(clip.assetId ?? '') ?? 'Missing file'}
+            media={mediaOf(clip)}
             zoom={zoom}
             visibleFrom={from}
             visibleTo={to}

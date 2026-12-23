@@ -10,7 +10,7 @@ import { EFFECTS, findEffect, resolveParams } from '@/core/dsp/registry';
 import type { EffectDefinition } from '@/core/dsp/types';
 import type { Project } from '@/core/project/schema';
 import { addEffect, effectsOn, MASTER, moveEffect, removeEffect, updateEffect, type Effect } from '@/core/timeline/effects';
-import { findAudioTrack } from '@/core/timeline/tracks';
+import { findTrack } from '@/core/timeline/tracks';
 import { applyEdit } from '@/features/timeline/editCommands';
 import { useEditorStore } from '@/stores/editorStore';
 import { usePlaybackStore } from '@/stores/playbackStore';
@@ -23,7 +23,7 @@ const GROUPS = ['Tone', 'Level', 'Space', 'Repair'] as const;
 export function EffectsPanel({ project }: { project: Project }) {
   const [onMaster, setOnMaster] = useState(false);
   const trackId = useEditorStore((state) => state.trackId);
-  const track = findAudioTrack(project, trackId);
+  const track = findTrack(project, trackId);
   if (!track) return null;
   const targetId = onMaster ? MASTER : track.id;
   const effects = effectsOn(project, targetId);

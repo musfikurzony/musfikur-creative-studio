@@ -7,15 +7,16 @@ import { Tip } from '@/components/ui/Tip';
 const STEPS = [
   ['Move', 'Drag the bar with the clip’s name. Edges snap to each other and to the playhead.'],
   ['Trim', 'Drag the left or right edge of a clip. Drag it back to bring the sound back.'],
-  ['Select a part', 'Drag across the waveform. On a touch screen, use the [ and ] buttons to start and end at the playhead.'],
+  ['Select a part', 'Drag across a waveform or the pictures of a video. On a touch screen, use the [ and ] buttons to start and end at the playhead.'],
+  ['Video', 'A video keeps its own sound, so they stay in sync. Use Detach sound in the Clip panel to edit the sound by itself. Pictures on a higher track cover the ones below.'],
   ['Remove a part', 'Select it, then press Delete. What follows moves up. Use Silence to keep the time empty.'],
   ['Fade', 'Drag the round dots at the top corners of a clip.'],
-  ['Tracks', 'Add a track below the others, then drag clips between them. New and pasted sounds go to the track you clicked last.'],
-  ['Mix', 'M mutes a track, S plays it alone, and the lock protects it. Double-click a slider to reset it.'],
+  ['Tracks', 'Add a track below the others, then drag clips between them. New and pasted clips go to the track you clicked last, if it is the right kind.'],
+  ['Mix', 'The eye hides the picture of a track, M mutes its sound, S plays it alone, and the lock protects it. Double-click a slider to reset it.'],
   ['Record', 'Press the red dot. The recording starts at the playhead and goes on the current track, or on a new one if there is sound in the way.'],
   ['Effects', 'Add them to a track or to the whole mix in the Effects panel. Add them while playing to hear the difference.'],
   ['Snap', 'The magnet makes clips stick to the time grid while you drag.'],
-  ['Crossfade', 'Drag one clip over the end of another. The part they share blends.'],
+  ['Crossfade', 'Drag one clip over the end of another. The part they share blends, in sound and picture.'],
 ] as const;
 
 const KEYS = [
@@ -29,6 +30,7 @@ const KEYS = [
   ['Ctrl+A, Esc', 'Select everything, nothing'],
   ['[ and ]', 'Start or end the selection at the playhead'],
   ['← and →', 'Move 1 second, 5 with Shift'],
+  [', and .', 'Go one frame back or forward'],
   ['Home, End', 'Go to the start or end'],
   ['+ and −', 'Zoom'],
 ] as const;

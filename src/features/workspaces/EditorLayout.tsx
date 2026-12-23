@@ -10,14 +10,16 @@ import {
 } from 'react-resizable-panels';
 import { Link } from 'react-router';
 import { buttonClass } from '@/components/ui/buttonStyles';
+import { cx } from '@/components/ui/cx';
 import { StateMessage } from '@/components/ui/StateMessage';
 import { Tip } from '@/components/ui/Tip';
 import type { Project } from '@/core/project/schema';
 import { EffectsPanel } from '@/features/effects/EffectsPanel';
+import { Preview } from '@/features/preview/Preview';
 import { RecordPanel } from '@/features/recording/RecordPanel';
 import { ClipProperties } from '@/features/timeline/ClipProperties';
 import { EditTools } from '@/features/timeline/EditTools';
-import { ProjectSounds } from '@/features/timeline/ProjectSounds';
+import { ProjectMedia } from '@/features/timeline/ProjectMedia';
 import { Timeline } from '@/features/timeline/Timeline';
 import { PlannedFeatures } from './PlannedFeatures';
 import { useEditorStore } from '@/stores/editorStore';
@@ -143,11 +145,11 @@ function StackedEditor({ workspace, project }: Props) {
     <div>
       <h1 className="px-4 py-3 text-lg font-semibold">{workspace.name}</h1>
       {!isAudio && (
-        <div className="h-[40vh] min-h-56">
+        <div className={workspace.id === 'video' ? 'h-[34svh] min-h-52' : 'h-[40vh] min-h-56'}>
           <Stage workspace={workspace} project={project} />
         </div>
       )}
-      <div className="h-[68svh] min-h-100 border-y border-line">
+      <div className={cx('border-y border-line', workspace.id === 'video' ? 'h-[46svh] min-h-80' : 'h-[68svh] min-h-100')}>
         <TimelineArea workspace={workspace} project={project} />
       </div>
       <div className="grid gap-8 p-4 sm:grid-cols-2">
@@ -184,18 +186,19 @@ function Properties({ project, withEffects }: { project: Project | undefined; wi
 
 function Tools({ workspace, project }: Props) {
   const isAudio = workspace.id === 'audio';
+  const hasTools = isAudio || workspace.id === 'video';
   return (
     <>
-      {isAudio && project && (
+      {hasTools && project && (
         <>
-          <ProjectSounds project={project} />
-          <RecordPanel projectId={project.id} />
+          <ProjectMedia project={project} soundOnly={isAudio} />
+          {isAudio && <RecordPanel projectId={project.id} />}
           <EditTools project={project} />
         </>
       )}
       {workspace.planned.length > 0 && (
         <>
-          <p className="mb-4 text-muted">These tools aren’t built yet.</p>
+          <p className={cx('mb-4 text-muted', hasTools && project && 'mt-6 border-t border-line pt-4')}>These tools aren’t built yet.</p>
           <div className="grid gap-6">
             <PlannedFeatures groups={workspace.planned} />
           </div>
@@ -232,7 +235,11 @@ function TimelineArea({ workspace, project }: Props) {
       key={project.id}
       project={project}
       empty={
-        workspace.id === 'audio' ? (
+        workspace.id === 'video' ? (
+          <StateMessage title="Nothing on the timeline yet">
+            <p>Import videos, images or audio in the Tools section, then press + next to a file to place it here.</p>
+          </StateMessage>
+        ) : workspace.id === 'audio' ? (
           <StateMessage title="Nothing on the timeline yet">
             <p>Import audio in the Tools section, then press + next to a file to place it here.</p>
           </StateMessage>
@@ -245,7 +252,7 @@ function TimelineArea({ workspace, project }: Props) {
               </Link>
             }
           >
-            <p>Add sound in Audio Studio. Video joins the timeline in Phase 8.</p>
+            <p>Add sound in Audio Studio.</p>
           </StateMessage>
         )
       }
@@ -255,6 +262,7 @@ function TimelineArea({ workspace, project }: Props) {
 
 /** The project's real canvas shape, scaled to fit. */
 function Stage({ workspace, project }: Props) {
+  if (workspace.id === 'video' && project) return <Preview key={project.id} project={project} />;
   const { width, height } = project?.settings.canvas ?? { width: 1920, height: 1080 };
   const firstPhase = Math.min(...workspace.planned.map((group) => group.phase));
   return (

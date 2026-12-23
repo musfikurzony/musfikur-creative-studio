@@ -34,7 +34,7 @@ export function resizeClip(clip: Clip, from: number, to: number): Clip {
     ...clip,
     start: micros(clip.start + from),
     duration: micros(to - from),
-    sourceStart: micros(clip.sourceStart + (clip.reversed ? clip.duration - to : from) * clip.speed),
+    sourceStart: clip.still ? clip.sourceStart : micros(clip.sourceStart + (clip.reversed ? clip.duration - to : from) * clip.speed),
   });
 }
 
@@ -111,8 +111,8 @@ export function nearestStart(others: Lane, duration: number, wanted: number): Mi
 export function edgeLimits(lane: Lane, clip: Clip, sourceDuration: number) {
   const index = lane.indexOf(clip);
   const [beforePrevious, previous, next, afterNext] = [lane[index - 2], lane[index - 1], lane[index + 1], lane[index + 2]];
-  const unusedBefore = Math.floor(clip.sourceStart / clip.speed);
-  const unusedAfter = Math.max(0, Math.floor((sourceDuration - clip.sourceStart - sourceLength(clip)) / clip.speed));
+  const unusedBefore = clip.still ? Infinity : Math.floor(clip.sourceStart / clip.speed);
+  const unusedAfter = clip.still ? Infinity : Math.max(0, Math.floor((sourceDuration - clip.sourceStart - sourceLength(clip)) / clip.speed));
   const end = clipEnd(clip);
   return {
     start: {
@@ -135,12 +135,12 @@ export function edgeLimits(lane: Lane, clip: Clip, sourceDuration: number) {
   };
 }
 
-const SOUND_KEYS = ['gain', 'speed', 'keepPitch', 'pitch'] as const;
+const PLAY_KEYS = ['gain', 'speed', 'keepPitch', 'pitch', 'still', 'muted'] as const;
 
 /** Whether `second` carries on exactly where `first` stops, in time and in the file. */
 export function continues(first: Clip, second: Clip): boolean {
   if (first.assetId !== second.assetId || first.reversed !== second.reversed || clipEnd(first) !== second.start) return false;
-  if (SOUND_KEYS.some((key) => first[key] !== second[key])) return false;
+  if (PLAY_KEYS.some((key) => first[key] !== second[key])) return false;
   const [earlier, later] = first.reversed ? [second, first] : [first, second];
   // At other speeds than 1, cuts are rounded to whole microseconds.
   return Math.abs(earlier.sourceStart + sourceLength(earlier) - later.sourceStart) <= (first.speed === 1 ? 0 : 3);

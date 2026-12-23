@@ -14,6 +14,8 @@ export interface AudioReader {
   close(): void;
 }
 
+export class NoSoundError extends Error {}
+
 /** Thrown in a worker when only the page itself can decode the file. */
 export class NeedsPageDecoderError extends Error {}
 
@@ -28,7 +30,7 @@ export async function openAudio(file: Blob): Promise<AudioReader> {
   const input = new Input({ source: new BlobSource(file), formats: MEDIA_FORMATS });
   try {
     const track = await input.getPrimaryAudioTrack();
-    if (!track) throw new Error('This file has no sound in it.');
+    if (!track) throw new NoSoundError('This file has no sound in it.');
     const duration = await input.computeDuration([track]);
     if (await track.canDecode()) return await openStream(input, track, duration);
     input.dispose();

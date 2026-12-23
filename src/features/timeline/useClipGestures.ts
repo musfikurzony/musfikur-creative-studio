@@ -99,8 +99,9 @@ export function useClipGestures({ project, zoom, viewport, onDragStart, trackAt 
       const byEnd = snap(wanted + clip.duration, clip) - clip.duration;
       // Snap whichever end is closer to something.
       const start = byStart === wanted || (byEnd !== wanted && Math.abs(byEnd - wanted) < Math.abs(byStart - wanted)) ? byEnd : byStart;
-      // A locked track cannot take the clip, so it stays where it was.
-      const trackId = track && !track.locked ? track.id : clip.trackId;
+      // A locked track or one of another kind cannot take the clip, so it stays where it was.
+      const own = project.tracks.find((t) => t.id === clip.trackId);
+      const trackId = track && !track.locked && track.kind === own?.kind ? track.id : clip.trackId;
       return (p) => moveClip(p, id, start, trackId);
     }
     if (grip === 'trim-start') return (p) => trimClip(p, id, 'start', snap(clip.start + now - time, clip));

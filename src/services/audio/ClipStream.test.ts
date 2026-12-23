@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { PLAIN_SOUND } from '@/core/timeline/timeline';
+import { PLAIN_CLIP } from '@/core/timeline/timeline';
 import { micros } from '@/core/time/micros';
 import { ClipStream } from './ClipStream';
 import type { AudioReader } from './openAudio';
@@ -23,7 +23,7 @@ function sweep(sampleRate: number): AudioReader {
   };
 }
 
-const clip = { duration: micros(2 * S), sourceStart: micros(0), fadeIn: micros(0), fadeOut: micros(0), reversed: false, ...PLAIN_SOUND };
+const clip = { duration: micros(2 * S), ...PLAIN_CLIP };
 
 type Source = Omit<typeof clip, 'keepPitch'> & { keepPitch: boolean };
 

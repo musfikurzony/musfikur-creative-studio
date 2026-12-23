@@ -17,7 +17,7 @@ import {
 import type { Project } from '@/core/project/schema';
 import * as edit from '@/core/timeline/edit';
 import type { EditResult, EditTarget } from '@/core/timeline/edit';
-import { findAudioTrack } from '@/core/timeline/tracks';
+import { findTrack } from '@/core/timeline/tracks';
 import type { Micros } from '@/core/time/micros';
 import { errorMessage } from '@/stores/errorMessage';
 import { useEditorStore } from '@/stores/editorStore';
@@ -48,7 +48,7 @@ export const EDIT_COMMANDS: Record<CommandId, EditCommand> = {
   join: { id: 'join', label: 'Join', hint: 'Join pieces that were split', icon: Combine },
   trim: { id: 'trim', label: 'Keep selection', hint: 'Remove the rest of the clip around the selection', icon: Crop },
   reverse: { id: 'reverse', label: 'Reverse', hint: 'Play it backwards', icon: Rewind },
-  silence: { id: 'silence', label: 'Silence', hint: 'Remove the sound but keep its time', icon: VolumeOff },
+  silence: { id: 'silence', label: 'Silence', hint: 'Remove it but keep its time empty', icon: VolumeOff },
   'fade-in': { id: 'fade-in', label: 'Fade in', hint: 'Start silent and get louder', icon: TrendingUp },
   'fade-out': { id: 'fade-out', label: 'Fade out', hint: 'Get quieter until silent', icon: TrendingDown },
   crossfade: { id: 'crossfade', label: 'Crossfade', hint: 'Blend two neighbouring clips', icon: Blend },
@@ -57,7 +57,7 @@ export const EDIT_COMMANDS: Record<CommandId, EditCommand> = {
 /** The selected stretch of time or clip. Selections that no longer exist count as none. */
 export function targetIn(project: Project, { clipId, range, trackId } = useEditorStore.getState()): EditTarget | undefined {
   if (range) {
-    const track = findAudioTrack(project, trackId);
+    const track = findTrack(project, trackId);
     return track && { trackId: track.id, range };
   }
   return clipId !== undefined && project.clips.some((clip) => clip.id === clipId) ? { clipId } : undefined;

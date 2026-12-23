@@ -3,9 +3,9 @@ import type { Project } from '@/core/project/schema';
 import { audibleClips } from '@/core/timeline/edit';
 import { MASTER } from '@/core/timeline/effects';
 import { mixTracks, panStereo } from '@/core/timeline/mix';
-import { clipEnd, type Clip } from '@/core/timeline/timeline';
+import { clipEnd, hasSound, type Clip } from '@/core/timeline/timeline';
 import { ClipStream } from './ClipStream';
-import type { AudioReader } from './openAudio';
+import { NoSoundError, type AudioReader } from './openAudio';
 
 export type MixSource = Pick<Project, 'tracks' | 'clips' | 'effects'>;
 
@@ -37,7 +37,7 @@ export async function* renderMix(
       ...(mix.get(track.id) ?? { gain: 1, pan: 0 }),
       latency: chainLatency(effectsOf(track.id), sampleRate),
       effects: effectsOf(track.id),
-      voices: clips.filter((clip) => clip.trackId === track.id && clip.assetId !== null).map((clip) => ({ clip, voice: undefined as Voice | undefined })),
+      voices: clips.filter((clip) => clip.trackId === track.id && hasSound(clip)).map((clip) => ({ clip, voice: undefined as Voice | undefined })),
     }));
   const latest = Math.max(0, ...tracks.map((track) => track.latency));
   const chains = tracks.map((track) => {
@@ -49,10 +49,17 @@ export async function* renderMix(
   master.update(effectsOf(MASTER));
   const latency = latest + chainLatency(effectsOf(MASTER), sampleRate);
 
-  const readers = new Map<string, Promise<AudioReader>>();
+  const readers = new Map<string, Promise<AudioReader | undefined>>();
+  /** Undefined for a video without sound. */
   const readerFor = (assetId: string) => {
     let reader = readers.get(assetId);
-    if (!reader) readers.set(assetId, (reader = openReader(assetId)));
+    if (!reader) {
+      reader = openReader(assetId).catch((error: unknown) => {
+        if (error instanceof NoSoundError) return undefined;
+        throw error;
+      });
+      readers.set(assetId, reader);
+    }
     return reader;
   };
 
@@ -68,6 +75,7 @@ export async function* renderMix(
           if (!slot.voice) {
             const start = Math.max(from, at);
             const reader = await readerFor(slot.clip.assetId as string);
+            if (!reader) continue;
             slot.voice = new Voice(reader, slot.clip, start, to, sampleRate);
           }
           await slot.voice.addTo(left, right, at);
@@ -87,7 +95,7 @@ export async function* renderMix(
     }
   } finally {
     await Promise.all(tracks.flatMap((track) => track.voices.map(({ voice }) => voice?.stop())));
-    for (const reader of readers.values()) reader.then((r) => r.close()).catch(() => undefined);
+    for (const reader of readers.values()) reader.then((r) => r?.close()).catch(() => undefined);
   }
 }
 

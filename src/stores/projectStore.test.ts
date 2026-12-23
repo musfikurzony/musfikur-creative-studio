@@ -92,7 +92,7 @@ describe('project store', () => {
 
     it('does not record an edit that failed', async () => {
       const id = await openWithClips();
-      await expect(store.getState().addAudioClip(id, 'unknown')).rejects.toThrow('Only audio files');
+      await expect(store.getState().addAudioClip(id, 'unknown')).rejects.toThrow('Only files with sound');
       expect(store.getState().history.past).toHaveLength(2);
     });
 

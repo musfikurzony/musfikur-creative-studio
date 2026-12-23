@@ -9,7 +9,7 @@ import {
   type ExportSettings, type ProjectSettings,
   type ProjectSummary,
 } from '@/core/project/schema';
-import { appendAudioClip } from '@/core/timeline/edit';
+import { appendAudioClip, appendPicture } from '@/core/timeline/edit';
 import { EMPTY_HISTORY, HistoryMismatchError, planStep, record, type History } from '@/core/timeline/history';
 import { projectRepository } from '@/services/storage';
 import type { ProjectRepository, UnreadableProject } from '@/services/storage/projectRepository';
@@ -47,6 +47,8 @@ export interface ProjectState {
   /** Every change to the timeline goes through here, so that it can be undone. Edits run one after another. */
   edit(id: string, label: string, recipe: (project: Project) => Project): Promise<void>;
   addAudioClip(id: string, assetId: string, trackId?: string): Promise<string | undefined>;
+  /** Puts a video or image on the timeline and returns the new clip's ID. */
+  addPicture(id: string, assetId: string, trackId: string | undefined, withSound: boolean): Promise<string | undefined>;
   /** Does nothing when there is no such step. */
   step(direction: 'undo' | 'redo'): Promise<void>;
   duplicateProject(id: string): Promise<Project>;
@@ -176,6 +178,16 @@ export function createProjectStore(repository: ProjectRepository) {
         let clipId: string | undefined;
         await get().edit(id, 'Add clip', (project) => {
           const result = appendAudioClip(project, assetId, trackId);
+          clipId = result.selectClip;
+          return result.project;
+        });
+        return clipId;
+      },
+
+      async addPicture(id, assetId, trackId, withSound) {
+        let clipId: string | undefined;
+        await get().edit(id, 'Add clip', (project) => {
+          const result = appendPicture(project, assetId, trackId, withSound);
           clipId = result.selectClip;
           return result.project;
         });

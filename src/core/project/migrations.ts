@@ -33,6 +33,16 @@ const migrations: Record<number, Migration> = {
     if (typeof settings !== 'object' || settings === null) return project;
     return { ...project, exportSettings: { audio: DEFAULT_AUDIO_EXPORT, ...settings } };
   },
+  // Phase 8 puts video and images on the timeline.
+  5: (project) => {
+    const { clips, tracks } = project;
+    if (!Array.isArray(clips) || !Array.isArray(tracks)) return project;
+    return {
+      ...project,
+      tracks: tracks.map((track: object) => ({ hidden: false, ...track })),
+      clips: clips.map((clip: object) => ({ still: false, muted: false, ...clip })),
+    };
+  },
 };
 
 export type UnreadableReason = 'damaged' | 'too-new';

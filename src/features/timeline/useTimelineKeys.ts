@@ -6,6 +6,7 @@ import { usePlaybackStore } from '@/stores/playbackStore';
 import { toggleRecording } from '@/features/recording/recordShortcut';
 import { useRecordingStore } from '@/stores/recordingStore';
 import { runCommand } from './editCommands';
+import { stepFrame } from './stepFrame';
 
 interface Options {
   project: Project;
@@ -63,11 +64,13 @@ export function useTimelineKeys({ project, duration, seek, setEdge, zoomIn, zoom
         s: command('split'),
         Delete: command('delete'),
         Backspace: command('delete'),
+        ',': () => stepFrame(project, -1),
+        '.': () => stepFrame(project, 1),
         '[': () => setEdge('start'),
         ']': () => setEdge('end'),
         Escape: () => selectClip(undefined),
       };
-      const mayRepeat = ['ArrowLeft', 'ArrowRight', '+', '=', '-'].includes(key);
+      const mayRepeat = ['ArrowLeft', 'ArrowRight', '+', '=', '-', ',', '.'].includes(key);
       const action = control ? withControl[key] : duration > 0 ? plain[key] : undefined;
       if (!action) return;
       event.preventDefault();

@@ -8,8 +8,8 @@ import { EXPORT_FORMATS, estimateSize, exportFormat, exportSampleRate, qualityFo
 import { gainToDb } from '@/core/dsp/types';
 import type { Project } from '@/core/project/schema';
 import type { ExportScope } from '@/core/timeline/exportParts';
-import { timelineDuration } from '@/core/timeline/timeline';
-import { audioTracks } from '@/core/timeline/tracks';
+import { hasSound, timelineDuration } from '@/core/timeline/timeline';
+import { shownTracks } from '@/core/timeline/tracks';
 import { formatTimecode } from '@/core/time/format';
 import { micros, secondsToMicros } from '@/core/time/micros';
 import { formatBytes } from '@/features/media/formatMedia';
@@ -69,7 +69,7 @@ function AudioExport({ project }: { project: Project }) {
   });
   const [native, setNative] = useState({ m4a: false, ogg: false });
   const { busy, items } = useExportStore();
-  const tracks = audioTracks(project).filter((track) => project.clips.some((clip) => clip.trackId === track.id));
+  const tracks = shownTracks(project).filter((track) => project.clips.some((clip) => clip.trackId === track.id && hasSound(clip)));
   const { sampleRate } = project.settings;
 
   useEffect(() => {

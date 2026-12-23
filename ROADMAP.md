@@ -11,7 +11,7 @@ Each phase is a tested release. The next one starts only after the current one p
 | **5. Multitrack audio** | Mix several tracks | **Done** |
 | **6. Effects and recording** | Shape and capture sound | **Done** |
 | **7. Audio export** | Save the mix | **Done** |
-| 8. Video preview | See video on the timeline | Video and audio stay in sync while playing and seeking |
+| **8. Video preview** | See video on the timeline | **Done** |
 | 9. Video editing | Cut and transform video | Split, trim, crop and speed show correctly in the preview |
 | 10. Text and effects | Titles, transitions, color | Each effect looks the same in preview and in a test render |
 | 11. Audio with video | Edit both together | The sample project in the specification plays correctly |

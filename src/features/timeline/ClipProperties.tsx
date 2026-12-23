@@ -2,9 +2,9 @@ import { useState } from 'react';
 import { buttonClass } from '@/components/ui/buttonStyles';
 import { Field, NumberField } from '@/components/ui/Field';
 import type { Project } from '@/core/project/schema';
-import { moveClip, reverse, setClipSound, setFade, setSpeed, type EditResult } from '@/core/timeline/edit';
-import { audioTracks } from '@/core/timeline/tracks';
-import type { Clip } from '@/core/timeline/timeline';
+import { detachSound, moveClip, reverse, setClipMuted, setClipSound, setFade, setSpeed, trimClip, type EditResult } from '@/core/timeline/edit';
+import { tracksOf } from '@/core/timeline/tracks';
+import { hasSound, type Clip } from '@/core/timeline/timeline';
 import { secondsToMicros, type Micros } from '@/core/time/micros';
 import { ValueSlider } from '@/components/ui/ValueSlider';
 import { analyzePart, partOf } from '@/features/analysis/mixJob';
@@ -42,7 +42,9 @@ export function ClipProperties({ project, clip }: { project: Project; clip: Clip
       setBusy(false);
     }
   }
-  const tracks = audioTracks(project);
+  const kind = project.tracks.find((track) => track.id === clip.trackId)?.kind ?? 'audio';
+  const tracks = tracksOf(project, kind);
+  const audible = hasSound(clip);
   const length = toSeconds(clip.duration);
   return (
     <div className="grid gap-4">
@@ -68,11 +70,12 @@ export function ClipProperties({ project, clip }: { project: Project; clip: Clip
         </Field>
       )}
       {field('Starts at (seconds)', clip.start, 'Move', (p, time) => moveClip(p, clip.id, time))}
-      <div className="grid grid-cols-2 gap-3">
+      {clip.still && field('Length (seconds)', clip.duration, 'Length', (p, time) => trimClip(p, clip.id, 'end', clip.start + time))}
+      {audible && <div className="grid grid-cols-2 gap-3">
         {field('Fade in (seconds)', clip.fadeIn, 'Fade in', (p, time) => setFade(p, clip.id, 'fadeIn', time), length)}
         {field('Fade out (seconds)', clip.fadeOut, 'Fade out', (p, time) => setFade(p, clip.id, 'fadeOut', time), length)}
-      </div>
-      <div>
+      </div>}
+      {audible && <div>
         <ValueSlider
           label="Volume"
           value={clip.gain}
@@ -86,15 +89,29 @@ export function ClipProperties({ project, clip }: { project: Project; clip: Clip
         <button type="button" disabled={busy} className={buttonClass('secondary', 'md', 'h-8 w-full')} onClick={() => void normalize()}>
           {busy ? 'Measuring…' : 'Normalize to −1 dB'}
         </button>
-      </div>
-      <NumberField
+      </div>}
+      {kind === 'video' && !clip.still && (
+        <div className="grid gap-3">
+          <Check
+            label="Play the sound of this video"
+            checked={!clip.muted}
+            onChange={() => void applyEdit(project.id, clip.muted ? 'Sound on' : 'Sound off', (p) => setClipMuted(p, clip.id, !clip.muted))}
+          />
+          {audible && (
+            <button type="button" className={buttonClass('secondary', 'md', 'h-8 w-full')} onClick={() => void applyEdit(project.id, 'Detach sound', (p) => detachSound(p, clip.id))}>
+              Detach sound
+            </button>
+          )}
+        </div>
+      )}
+      {!clip.still && <><NumberField
         decimal
         label="Speed (%)"
         value={Math.round(clip.speed * 1000) / 10}
         validate={(percent) => (percent >= 25 && percent <= 400 ? undefined : 'Enter 25 to 400.')}
         onCommit={(percent) => void applyEdit(project.id, 'Speed', (p) => setSpeed(p, clip.id, percent / 100))}
       />
-      <Check
+      {audible && <><Check
         label="Keep the pitch when changing speed"
         checked={clip.keepPitch}
         onChange={() => void applyEdit(project.id, 'Keep pitch', (p) => setClipSound(p, clip.id, { keepPitch: !clip.keepPitch }))}
@@ -108,12 +125,12 @@ export function ClipProperties({ project, clip }: { project: Project; clip: Clip
         initial={0}
         format={(value) => `${value > 0 ? '+' : ''}${value} semitones`}
         onCommit={(pitch) => applyEdit(project.id, 'Pitch', (p) => setClipSound(p, clip.id, { pitch }))}
-      />
+      /></>}
       <Check
         label="Play backwards"
         checked={clip.reversed}
         onChange={() => void applyEdit(project.id, 'Reverse', (p) => reverse(p, { clipId: clip.id }))}
-      />
+      /></>}
     </div>
   );
 }

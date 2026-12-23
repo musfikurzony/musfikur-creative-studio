@@ -47,11 +47,10 @@ export const WORKSPACES: readonly Workspace[] = [
     summary: 'Cut footage, add titles and transitions, and grade color.',
     layout: 'editor',
     planned: [
-      { title: 'Preview and timeline', phase: 8, items: ['Video preview', 'Clip thumbnails', 'Multiple video tracks'] },
       {
         title: 'Video editing',
         phase: 9,
-        items: ['Split and trim', 'Crop, resize and rotate', 'Speed changes', 'Freeze frame', 'Reverse where supported'],
+        items: ['Crop, resize and rotate', 'Freeze frame'],
       },
       {
         title: 'Text, transitions and effects',

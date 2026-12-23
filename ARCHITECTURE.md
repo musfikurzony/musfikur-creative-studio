@@ -15,6 +15,7 @@ src/
     storage/       The database, and one repository each for projects and media
     media/         Web Worker that reads imported files
     audio/         Decoding, the playback engine, the waveform worker
+    video/         Frame decoding, the preview, the worker for pictures on clips
     backup/        The .mcsproj backup format
   stores/        Zustand. Connects services to the screen
   features/      Screens: dashboard, projects, media, timeline, workspaces
@@ -67,7 +68,7 @@ loading media into memory, and has no 4 GB limit. The layout is described in `se
 one always creates a new project and never replaces anything.
 
 **The audio clock is the only clock.** The playhead asks the engine where the sound is, allowing for the delay of the speakers.
-Video must follow the same clock from Phase 8. The playhead is drawn directly, not through React, because it moves on every frame.
+The video preview follows the same clock. The playhead is drawn directly, not through React, because it moves on every frame.
 
 **Editing commands are plain functions.** `core/timeline/edit.ts` takes a project and returns a changed copy, or throws an
 `EditError` whose message is shown to the user. Buttons, keys and dragging all use the same commands. While dragging, the command
@@ -132,6 +133,19 @@ from `@mediabunny/mp3-encoder` and `@mediabunny/flac-encoder` (MPL-2.0), loaded 
 much larger download for the same result. `scripts/licenses.mjs` collects every license into `public/licenses.txt` on each build.
 
 **Exported files are written into blobs piece by piece**, so an hour of WAV does not have to fit in memory at once.
+
+**A video keeps its own sound.** One clip on a video track is both picture and sound, so no edit can pull them apart, and every
+editing command works for video without a second version. Detaching makes a normal audio clip and mutes the video.
+
+**The preview never keeps time.** For every frame of the screen, `PreviewPlayer` asks where the sound is and shows the project frame that
+belongs there. Frames are decoded a few ahead by WebCodecs, outside the page's main thread. When that is too slow, late frames are left
+out. Clips are opened a second early so cuts do not wait. Decoded frames are closed as soon as they were shown, and at most a few wait.
+Playing backwards decodes half a second at a time forwards and turns it around, in reduced size.
+
+**The preview draws with Canvas 2D on the page.** Decoding is already in the background, and drawing a few pictures is cheap. `drawLayer`
+also works in a worker, for video export.
+
+**Still pictures** are clips with `still` set. They can be any length and have no sound.
 
 ## Changes from the original specification
 

@@ -20,8 +20,8 @@ import {
   withCrossfades,
   type Lane,
 } from './lane';
-import { clipEnd, PLAIN_SOUND, sourceLength, type Clip, type Track } from './timeline';
-import { addTrack, findAudioTrack } from './tracks';
+import { clipEnd, hasSound, PLAIN_CLIP, sourceLength, type Clip, type Track } from './timeline';
+import { addTrack, findTrack, tracksOf, type TrackKind } from './tracks';
 
 /**
  * The editing commands. Each takes a project and returns a changed copy, or throws an error with a
@@ -49,9 +49,13 @@ export interface Clipboard {
   /** Start times count from the start of the copied stretch. */
   clips: Clip[];
   assets: Project['assets'];
+  /** The kind of track the clips belong on. */
+  kind: TrackKind;
 }
 
 export const DEFAULT_FADE = micros(1_000_000);
+/** How long an image is shown at first. */
+export const DEFAULT_STILL = micros(5_000_000);
 
 export const trackLane = (project: Pick<Project, 'clips'>, trackId: string): Clip[] =>
   sortLane(project.clips.filter((clip) => clip.trackId === trackId));
@@ -69,9 +73,9 @@ const requireClip = (project: Project, clipId: string): Clip => {
   return clip;
 };
 
-function ensureAudioTrack(project: Project, trackId?: string): { project: Project; track: Track } {
-  const track = findAudioTrack(project, trackId);
-  return track ? { project, track } : addTrack(project);
+function ensureTrack(project: Project, kind: TrackKind, trackId?: string): { project: Project; track: Track } {
+  const track = findTrack(project, trackId, kind);
+  return track ? { project, track } : addTrack(project, kind);
 }
 
 function updateClip(project: Project, clipId: string, change: (clip: Clip, lane: Clip[]) => Clip): Project {
@@ -81,26 +85,33 @@ function updateClip(project: Project, clipId: string, change: (clip: Clip, lane:
   return withLane(project, clip.trackId, sortLane(lane.map((c) => (c === clip ? changed : c))));
 }
 
-/** Adds a sound after everything else on a track, creating the first track if there is none. */
-export function appendAudioClip(source: Project, assetId: string, trackId?: string): EditResult {
-  const asset = source.assets.find((a) => a.id === assetId);
-  if (!asset || asset.kind !== 'audio') throw new EditError('Only audio files in this project can be added here.');
-  if (!asset.duration) throw new EditError('This file has no sound in it.');
-  const { project, track } = ensureAudioTrack(source, trackId);
+function append(source: Project, kind: TrackKind, assetId: string, duration: Micros, trackId: string | undefined, change: Partial<Clip>): EditResult {
+  const { project, track } = ensureTrack(source, kind, trackId);
   const lane = trackLane(project, track.id);
   const clip: Clip = {
-    id: createId(),
-    trackId: track.id,
-    assetId,
+    ...PLAIN_CLIP,
+    ...change,
+    ...{ id: createId(), trackId: track.id, assetId, duration },
     start: micros(lane.reduce((end, c) => Math.max(end, clipEnd(c)), 0)),
-    duration: asset.duration,
-    sourceStart: micros(0),
-    fadeIn: micros(0),
-    fadeOut: micros(0),
-    reversed: false,
-    ...PLAIN_SOUND,
   };
   return { project: withLane(project, track.id, [...lane, clip]), selectClip: clip.id };
+}
+
+/** Adds a sound, which can be the sound of a video, after everything else on an audio track. Creates the first track if there is none. */
+export function appendAudioClip(source: Project, assetId: string, trackId?: string): EditResult {
+  const asset = source.assets.find((a) => a.id === assetId);
+  if (!asset || asset.kind === 'image') throw new EditError('Only files with sound in this project can be added here.');
+  if (!asset.duration) throw new EditError('This file has no sound in it.');
+  return append(source, 'audio', assetId, asset.duration, trackId, {});
+}
+
+/** Adds a video with its own sound, or an image, after everything else on a video track. */
+export function appendPicture(source: Project, assetId: string, trackId?: string, withSound = true): EditResult {
+  const asset = source.assets.find((a) => a.id === assetId);
+  if (!asset || asset.kind === 'audio') throw new EditError('Only videos and images in this project can be added here.');
+  const still = asset.kind === 'image';
+  if (!still && !asset.duration) throw new EditError('This video is empty.');
+  return append(source, 'video', assetId, still ? DEFAULT_STILL : (asset.duration as Micros), trackId, { still, muted: !withSound });
 }
 
 /**
@@ -111,16 +122,29 @@ export function placeRecording(source: Project, assetId: string, start: number, 
   const asset = source.assets.find((a) => a.id === assetId);
   const duration = micros((asset?.duration ?? 0) - lead);
   if (duration < MIN_CLIP_DURATION) throw new EditError('The recording is too short.');
-  const chosen = findAudioTrack(source, trackId);
-  const isFree = (track: Track) =>
-    !track.locked && !trackLane(source, track.id).some((clip) => clip.start < start + duration && clipEnd(clip) > start);
-  const { project, track } = chosen && isFree(chosen) ? { project: source, track: chosen } : addTrack(source);
-  const clip: Clip = {
-    ...{ id: createId(), trackId: track.id, assetId, start: micros(start), duration, sourceStart: micros(lead) },
-    ...{ fadeIn: micros(0), fadeOut: micros(0), reversed: false, ...PLAIN_SOUND },
-  };
+  return placeFreely(source, { ...PLAIN_CLIP, assetId, start: micros(start), duration, sourceStart: micros(lead) }, findTrack(source, trackId, 'audio'));
+}
+
+/** Puts a sound on the first of these tracks with room for it, or on a new one. */
+function placeFreely(source: Project, sound: Omit<Clip, 'id' | 'trackId'>, ...candidates: (Track | undefined)[]): EditResult {
+  const end = sound.start + sound.duration;
+  const free = candidates.find((track) => track && !track.locked && !trackLane(source, track.id).some((clip) => clip.start < end && clipEnd(clip) > sound.start));
+  const { project, track } = free ? { project: source, track: free } : addTrack(source);
+  const clip: Clip = { ...sound, id: createId(), trackId: track.id };
   return { project: withLane(project, track.id, sortLane([...trackLane(project, track.id), clip])), selectClip: clip.id };
 }
+
+/** Moves the sound of a video to an audio track, where it can be edited by itself. The picture stays. */
+export function detachSound(source: Project, clipId: string): EditResult {
+  const clip = requireClip(source, clipId);
+  if (!hasSound(clip)) throw new EditError('This clip has no sound to detach.');
+  const silent = updateClip(source, clipId, (c) => ({ ...c, muted: true }));
+  return placeFreely(silent, clip, ...tracksOf(source, 'audio'));
+}
+
+export const setClipMuted = (project: Project, clipId: string, muted: boolean): EditResult => ({
+  project: updateClip(project, clipId, (clip) => ({ ...clip, muted })),
+});
 
 export const setClipSound = (project: Project, clipId: string, change: Partial<Pick<Clip, 'gain' | 'pitch' | 'keepPitch'>>): EditResult => ({
   project: updateClip(project, clipId, (clip) => ({ ...clip, ...change })),
@@ -129,6 +153,7 @@ export const setClipSound = (project: Project, clipId: string, change: Partial<P
 /** Plays the same part of the file faster or slower. What follows moves along. */
 export function setSpeed(project: Project, clipId: string, speed: number): EditResult {
   const clip = requireClip(project, clipId);
+  if (clip.still) throw new EditError('A still picture has no speed. Drag its edges to change its length.');
   const lane = trackLane(project, clip.trackId);
   const duration = micros(sourceLength(clip) / speed);
   if (duration < MIN_CLIP_DURATION) throw new EditError('The clip would become too short.');
@@ -146,6 +171,8 @@ export function setSpeed(project: Project, clipId: string, speed: number): EditR
 export function moveClip(project: Project, clipId: string, start: number, trackId?: string): EditResult {
   const clip = requireClip(project, clipId);
   const target = trackId ?? clip.trackId;
+  const kindOf = (id: string) => project.tracks.find((track) => track.id === id)?.kind;
+  if (kindOf(target) !== kindOf(clip.trackId)) throw new EditError('Pictures belong on video tracks, and sounds on audio tracks.');
   const rest = trackLane(project, clip.trackId).filter((c) => c !== clip);
   const others = target === clip.trackId ? rest : trackLane(project, target);
   const moved = { ...clip, trackId: target, start: nearestStart(others, clip.duration, start) };
@@ -184,7 +211,7 @@ export function split(project: Project, target: EditTarget | undefined, playhead
     if (next.length === lane.length) throw new EditError('The selection already starts and ends between clips.');
     return { project: withLane(project, target.trackId, next) };
   }
-  const track = target ? requireClip(project, target.clipId).trackId : findAudioTrack(project, trackId)?.id;
+  const track = target ? requireClip(project, target.clipId).trackId : findTrack(project, trackId)?.id;
   const lane = track ? trackLane(project, track) : [];
   if (!track || !lane.some((clip) => clip.start < playhead && clipEnd(clip) > playhead)) {
     throw new EditError('Put the playhead inside a clip first.');
@@ -195,6 +222,7 @@ export function split(project: Project, target: EditTarget | undefined, playhead
 }
 
 export function copy(project: Project, target: EditTarget): Clipboard {
+  const trackId = 'range' in target ? target.trackId : requireClip(project, target.clipId).trackId;
   let clips: Clip[];
   let range: TimeRange;
   if ('range' in target) {
@@ -202,7 +230,7 @@ export function copy(project: Project, target: EditTarget): Clipboard {
     clips = cutLane(cutLane(trackLane(project, target.trackId), range.start), range.end).filter((clip) =>
       isInside(clip, range.start, range.end),
     );
-    if (clips.length === 0) throw new EditError('There is no sound in the selection.');
+    if (clips.length === 0) throw new EditError('There is nothing in the selection.');
   } else {
     const clip = requireClip(project, target.clipId);
     clips = [clip];
@@ -213,6 +241,7 @@ export function copy(project: Project, target: EditTarget): Clipboard {
     length: micros(range.end - range.start),
     clips: clips.map((clip) => ({ ...clip, start: micros(clip.start - range.start) })),
     assets: project.assets.filter((asset) => used.has(asset.id)),
+    kind: project.tracks.find((track) => track.id === trackId)?.kind ?? 'audio',
   };
 }
 
@@ -247,7 +276,7 @@ export function silence(project: Project, target: EditTarget): EditResult {
 
 /** Inserts at `time` and moves what follows out of the way. A selected range is replaced. */
 export function paste(source: Project, clipboard: Clipboard, time: number, replace?: TimeRange, trackId?: string): EditResult {
-  const { project, track } = ensureAudioTrack(source, trackId);
+  const { project, track } = ensureTrack(source, clipboard.kind, trackId);
   let lane: Lane = trackLane(project, track.id);
   if (replace) lane = removeSpan(lane, replace.start, replace.end, true);
   const at = micros(replace?.start ?? time);
@@ -275,7 +304,7 @@ export function duplicate(project: Project, target: EditTarget): EditResult {
 export function trimToRange(project: Project, { trackId, range }: { trackId: string; range: TimeRange }): EditResult {
   const lane = trackLane(project, trackId);
   const touched = (clip: Clip) => clip.start < range.end && clipEnd(clip) > range.start;
-  if (!lane.some(touched)) throw new EditError('There is no sound in the selection.');
+  if (!lane.some(touched)) throw new EditError('There is nothing in the selection.');
   const untouched = lane.filter((clip) => !touched(clip));
   const kept = cutLane(cutLane(lane.filter(touched), range.start), range.end).filter((clip) => isInside(clip, range.start, range.end));
   return { project: withLane(project, trackId, sortLane([...untouched, ...kept])) };
@@ -287,7 +316,7 @@ export function reverse(project: Project, target: EditTarget): EditResult {
   }
   const { trackId, range } = target;
   const lane = cutLane(cutLane(trackLane(project, trackId), range.start), range.end);
-  if (!lane.some((clip) => isInside(clip, range.start, range.end))) throw new EditError('There is no sound in the selection.');
+  if (!lane.some((clip) => isInside(clip, range.start, range.end))) throw new EditError('There is nothing in the selection.');
   const next = lane.map((clip) =>
     isInside(clip, range.start, range.end)
       ? {
@@ -314,7 +343,7 @@ export function fade(project: Project, target: EditTarget, side: 'fadeIn' | 'fad
   const clip = isIn
     ? lane.find((c) => c.start >= range.start && c.start < range.end)
     : lane.findLast((c) => clipEnd(c) <= range.end && clipEnd(c) > range.start);
-  if (!clip) throw new EditError('There is no sound in the selection.');
+  if (!clip) throw new EditError('There is nothing in the selection.');
   const length = isIn ? range.end - clip.start : clipEnd(clip) - range.start;
   return setFade(withLane(project, trackId, lane), clip.id, side, length);
 }

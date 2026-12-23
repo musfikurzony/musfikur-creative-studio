@@ -1,11 +1,11 @@
-import { clipEnd, type Clip } from '@/core/timeline/timeline';
+import { clipEnd, hasSound, type Clip } from '@/core/timeline/timeline';
 import { micros, microsToSeconds, secondsToMicros, type Micros } from '@/core/time/micros';
 import type { TrackMix } from '@/core/timeline/mix';
 import { chainLatency, isHeard, type EffectSettings } from '@/core/dsp/EffectChain';
 import { MASTER, type Effect } from '@/core/timeline/effects';
 import { ClipStream } from './ClipStream';
 import { LevelMeter, type Levels } from './LevelMeter';
-import type { AudioReader } from './openAudio';
+import { NoSoundError, type AudioReader } from './openAudio';
 import { loadWorklet } from './worklet/loadWorklet';
 import { EFFECTS_PROCESSOR, type EffectsMessage, type EffectsOptions } from './worklet/protocol';
 
@@ -68,6 +68,9 @@ const MIX_SMOOTHING_SECONDS = 0.015;
  */
 export class PlaybackEngine {
   private context: AudioContext | undefined;
+  /** Everything on the timeline, as it was handed in. */
+  private shown: readonly Clip[] = [];
+  /** The clips that can be heard. */
   private clips: readonly Clip[] = [];
   private mix: ReadonlyMap<string, TrackMix> = new Map();
   private effects: readonly Effect[] = [];
@@ -88,11 +91,18 @@ export class PlaybackEngine {
 
   /** Replaces what is on the timeline. If it is playing, it carries on from the same place. */
   setClips(clips: readonly Clip[]): void {
-    // Saving anything gives new objects. Only a real difference is worth interrupting the sound for.
-    if (clips === this.clips || JSON.stringify(clips) === JSON.stringify(this.clips)) return;
-    this.clips = clips;
+    if (clips === this.shown) return;
+    this.shown = clips;
+    const heard = clips.filter(hasSound);
+    // Clips without sound count too: the picture may go on after the last sound.
     this.duration = micros(clips.reduce((end, clip) => Math.max(end, clipEnd(clip)), 0));
-    const used = new Set(clips.map((clip) => clip.assetId));
+    // Saving anything gives new objects. Only a real difference is worth interrupting the sound for.
+    if (JSON.stringify(heard) === JSON.stringify(this.clips)) {
+      if (!this.session) this.position = this.clamp(this.position);
+      return;
+    }
+    this.clips = heard;
+    const used = new Set(heard.map((clip) => clip.assetId));
     for (const id of this.readers.keys()) if (!used.has(id)) this.closeReader(id);
 
     if (this.session) void this.restart(this.getPosition());
@@ -251,7 +261,7 @@ export class PlaybackEngine {
     // Must be asked for right away: browsers only allow sound in direct response to a click or key.
     const resumed = context.resume();
     const worklet = plan.waits.size > 0 ? loadWorklet(context) : undefined;
-    const heard = this.clips.filter((clip) => clip.assetId !== null && clipEnd(clip) > from);
+    const heard = this.clips.filter((clip) => clipEnd(clip) > from);
     const opening = heard.map((clip) => this.openClip(clip, session));
     // Have the first sound ready before starting the clock, or its beginning would be cut off.
     const first = opening.filter((_, index) => (heard[index] as Clip).start <= from);
@@ -292,7 +302,7 @@ export class PlaybackEngine {
       primed.catch(() => undefined);
       return { stream, primed: primed.catch(() => undefined), first: primed };
     } catch (error) {
-      if (!session.stopped) this.events.onClipError(clip, error);
+      if (!session.stopped && !(error instanceof NoSoundError)) this.events.onClipError(clip, error);
       return undefined;
     }
   }
