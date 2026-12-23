@@ -1,5 +1,5 @@
 import { expect, type Page } from '@playwright/test';
-import { createProject, fixture, noSidewaysScroll, test } from './test';
+import { confirmDelete, createProject, fixture, noSidewaysScroll, test } from './test';
 
 const ALL = ['tone.mp3', 'tone.wav', 'tone.flac', 'clip.mp4', 'clip.webm', 'picture.png'];
 
@@ -108,7 +108,7 @@ test('search, filter, rename and delete', async ({ page }) => {
   await expect(card(page, 'Intro music')).toBeVisible();
 
   await menu(page, 'Intro music', 'Delete');
-  await page.getByRole('button', { name: 'Delete file' }).click();
+  await confirmDelete(page, 'Delete file');
   await expect(card(page, 'Intro music')).toBeHidden();
   await page.reload();
   await expect(card(page, 'picture.png')).toBeVisible();
@@ -132,7 +132,7 @@ test('projects keep their own media, and missing files are shown', async ({ page
 
   await menu(page, 'tone.mp3', 'Delete');
   await expect(page.getByRole('alertdialog')).toContainText('A project uses this file');
-  await page.getByRole('button', { name: 'Delete file' }).click();
+  await confirmDelete(page, 'Delete file');
   await expect(page.getByText('Missing from this device')).toBeVisible();
   await menu(page, 'tone.mp3', 'Remove from project');
   await expect(page.getByRole('button', { name: 'This project (1)' })).toBeVisible();

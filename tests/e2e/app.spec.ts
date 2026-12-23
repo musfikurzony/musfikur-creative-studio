@@ -1,4 +1,4 @@
-import { createProject, noSidewaysScroll, test } from './test';
+import { confirmDelete, createProject, noSidewaysScroll, test } from './test';
 import { expect } from '@playwright/test';
 
 const WORKSPACES = [
@@ -82,7 +82,7 @@ test('library can search, rename, duplicate and delete', async ({ page }) => {
 
   await page.getByRole('button', { name: 'Actions for Gamma' }).click();
   await page.getByRole('menuitem', { name: 'Delete' }).click();
-  await page.getByRole('alertdialog').getByRole('button', { name: 'Delete project' }).click();
+  await confirmDelete(page, 'Delete project');
   await expect(page.getByRole('heading', { name: 'Gamma' })).toBeHidden();
 
   await page.getByLabel('Search projects').fill('zzz');
@@ -157,10 +157,18 @@ test('panels collapse, expand and remember their size', async ({ page, isMobile 
   await expect.poll(async () => Math.abs((await panel.boundingBox())!.width - resized)).toBeLessThan(3);
 });
 
-test('missing files are not answered with a web page', async ({ request, baseURL }) => {
+test('missing files are not answered with a web page', async ({ page, baseURL, consoleErrors }) => {
   test.skip(baseURL?.includes('localhost:4173') ?? false, 'Only Cloudflare Pages applies these rules.');
-  expect((await request.get('/assets/missing.js')).status()).toBe(404);
-  const app = await request.get('/projects/any/video');
-  expect(app.status()).toBe(200);
-  expect(app.headers()['cache-control']).not.toContain('immutable');
+  await page.goto('/');
+  const look = (path: string) =>
+    page.evaluate(async (url) => {
+      const response = await fetch(url);
+      return { status: response.status, cache: response.headers.get('cache-control') ?? '' };
+    }, path);
+  expect((await look('/assets/missing.js')).status).toBe(404);
+  const app = await look('/projects/any/video');
+  expect(app.status).toBe(200);
+  expect(app.cache).not.toContain('immutable');
+  // Browsers log the 404 we asked for.
+  consoleErrors.length = 0;
 });
