@@ -27,21 +27,27 @@ test('mute, solo and volume change what is heard while playing', async ({ page }
   await openMix(page);
   await button(page, 'Go to start').click();
   await button(page, 'Play').click();
+  const times: number[] = [];
   await hears(page, 0.44, 0.46);
+  times.push(await seconds(page));
   await track(page, 'Audio 2').getByRole('button', { name: 'Mute' }).click();
   await hears(page, 0.09, 0.11);
+  times.push(await seconds(page));
   await track(page, 'Audio 2').getByRole('button', { name: 'Mute' }).click();
   await track(page, 'Audio 2').getByRole('button', { name: 'Solo' }).click();
   await hears(page, 0.39, 0.41);
+  times.push(await seconds(page));
   // Half as loud: 12 steps of 0.5 dB.
   const volume = track(page, 'Audio 2').getByRole('slider', { name: 'Volume' });
   await volume.focus();
   for (let i = 0; i < 12; i++) await page.keyboard.press('ArrowLeft');
   await expect(volume).toHaveAttribute('aria-valuetext', '-6.0 dB');
   await hears(page, 0.19, 0.21);
-  // None of this stopped the sound.
+  times.push(await seconds(page));
+  // None of this stopped the sound or made it start again: time only went forwards, and still does.
   await expect(button(page, 'Pause')).toBeVisible();
-  expect(await seconds(page)).toBeGreaterThan(0.5);
+  expect(times.every((time, index) => time > (times[index - 1] ?? 0))).toBe(true);
+  await expect.poll(() => seconds(page)).toBeGreaterThan(times.at(-1)!);
 
   await page.reload();
   await expect(volume).toHaveAttribute('aria-valuetext', '-6.0 dB');
