@@ -89,11 +89,8 @@ export const WORKSPACES: readonly Workspace[] = [
     icon: Upload,
     accent: NEUTRAL,
     summary: 'Turn a finished project into a file you can share.',
-    started: 'Audio export works.',
     layout: 'page',
-    planned: [
-      { title: 'Video export', phase: 13, items: ['MP4 and WebM', '1080p, and 4K where supported', 'Progress and cancel', 'Render queue'] },
-    ],
+    planned: [],
   },
 ];
 

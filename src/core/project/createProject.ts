@@ -22,7 +22,7 @@ export function createProject(name: string, settings: ProjectSettings, now = Dat
     effects: [],
     luts: [],
     markers: [],
-    exportSettings: { container: 'mp4', resolution: null, audio: DEFAULT_AUDIO_EXPORT },
+    exportSettings: { container: 'mp4', resolution: null, quality: 'standard', audio: DEFAULT_AUDIO_EXPORT },
   } satisfies Project);
 }
 

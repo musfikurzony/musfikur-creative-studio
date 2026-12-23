@@ -82,7 +82,7 @@ describe('migrations', () => {
   it('opens version 4 projects, which had no audio export settings', () => {
     const video = { container: 'webm', resolution: null };
     const opened = parseProject({ ...project(), schemaVersion: 4, exportSettings: video });
-    expect(opened.exportSettings).toEqual({ ...video, audio: DEFAULT_AUDIO_EXPORT });
+    expect(opened.exportSettings).toEqual({ ...video, quality: 'standard', audio: DEFAULT_AUDIO_EXPORT });
   });
 
   it.each([null, 'text', {}, { schemaVersion: 1 }, { schemaVersion: 0 }])('reports damaged data: %j', (raw) => {

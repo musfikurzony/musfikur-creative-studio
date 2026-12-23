@@ -1,7 +1,7 @@
 /// <reference lib="webworker" />
 import type { WaveformData } from '@/core/audio/waveform';
 import { computeWaveform } from './computeWaveform';
-import { NeedsPageDecoderError } from './openAudio';
+import { NeedsPageDecoderError } from '../media/NeedsPageDecoderError';
 
 export type WaveformMessage =
   | { type: 'progress'; fraction: number }

@@ -107,11 +107,15 @@ export async function exportMix(job: ExportJob, onProgress: (fraction: number) =
   return { file: writer.toBlob(exportFormat(settings.format).mimeType), peak };
 }
 
-function peakOf(block: readonly Float32Array[]): number {
+export function peakOf(block: readonly Float32Array[]): number {
   let peak = 0;
   for (const channel of block) for (let i = 0; i < channel.length; i++) peak = Math.max(peak, Math.abs(channel[i] as number));
   return peak;
 }
+
+/** Stereo sound for the encoder of a video. */
+export const toSample = (block: readonly [Float32Array, Float32Array], timestamp: number, sampleRate: number): AudioSample =>
+  new AudioSample({ data: interleave(block, 1, false, false), format: 'f32', numberOfChannels: 2, sampleRate, timestamp });
 
 function interleave(block: readonly Float32Array[], gain: number, whole: boolean, unlimited: boolean): Int16Array<ArrayBuffer> | Float32Array<ArrayBuffer> {
   const frames = block[0]?.length ?? 0;

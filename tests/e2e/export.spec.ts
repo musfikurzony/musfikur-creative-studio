@@ -8,7 +8,8 @@ import { test } from './test';
 const sweep = (level: number) => (t: number) => level * Math.sin(2 * Math.PI * (200 * t + 100 * t * t));
 const openExport = async (page: Page) => {
   await page.getByRole('navigation', { name: 'Workspaces' }).getByRole('link', { name: 'Export Center' }).click();
-  await expect(page.getByRole('heading', { level: 2, name: 'Audio' })).toBeVisible();
+  await page.getByRole('radio', { name: 'Audio' }).check({ force: true });
+  await expect(page.getByRole('form', { name: 'Audio export' })).toBeVisible();
 };
 const files = (page: Page) => page.getByRole('region', { name: 'Exported files' }).getByRole('listitem');
 

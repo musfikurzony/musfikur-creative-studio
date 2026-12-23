@@ -184,6 +184,17 @@ export agree. The price is that the sound is mixed a second time, in a worker, i
 **Each design is a module of its own** in `core/visualizer/templates`. It lists its settings and draws one frame from a `Scene`. The
 properties panel is built from that list. To add a design, write its module and add it to `registry.ts`; the project format does not change.
 
+**A video is made in a worker, frame by frame, from the same code as saved pictures** (`services/video/ProjectRenderer.ts`). The preview
+may leave frames out to keep up; an export never does. Each clip has a feed that decodes its frames in order, reversed clips a stretch at a
+time. Sound is written half a second ahead of the picture, and both begin at the start of a frame, so they stay together however long the
+video is. Every step waits for the encoder, so memory does not grow with the length.
+
+**Colors are converted by the app** (`core/video/toVideoColors.ts`). Browsers turn a canvas into full-range video, which players and TVs that
+do not expect it show with wrong contrast. The app writes the usual limited range of BT.709. This takes about 12 ms for a Full HD frame.
+
+**MP4 files get MP3 sound where a browser cannot make AAC.** Chrome and Edge on Windows and Mac can. Room for the index is reserved at the
+start of the file, so that a video can start playing while it is still being downloaded.
+
 ## Changes from the original specification
 
 | Specification | Now | Reason |

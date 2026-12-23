@@ -8,7 +8,7 @@ it.each([
   ['visualizer', 'Ready to use'],
   ['ai', 'Planned for Phase 14'],
   ['media', 'Ready to use'],
-  ['export', 'Audio export works. More in Phase 13'],
+  ['export', 'Ready to use'],
 ])('describes the state of %s', (id, expected) => {
   const workspace = findWorkspace(id);
   expect(workspace && availability(workspace)).toBe(expected);

@@ -1,5 +1,6 @@
 import { BlobSource, Input, VideoSampleSink, type VideoSample } from 'mediabunny';
 import { MEDIA_FORMATS } from '../media/formats';
+import { NeedsPageDecoderError } from '../media/NeedsPageDecoderError';
 
 /** A decoded picture. It may hold memory of the graphics card, so close it as soon as it is no longer shown. */
 export interface PictureFrame {
@@ -63,7 +64,7 @@ async function openVideo(file: Blob): Promise<PictureSource> {
     throw error;
   }
   input.dispose();
-  if (typeof document === 'undefined') throw new Error('This browser can’t decode the video.');
+  if (typeof document === 'undefined') throw new NeedsPageDecoderError('This browser can’t decode the video.');
   const { openWithPlayer } = await import('./openWithPlayer');
   return openWithPlayer(file);
 }
@@ -107,6 +108,15 @@ export class BitmapFrame implements PictureFrame {
   close() {
     if (!this.keep) this.image.close();
   }
+}
+
+/** A copy that does not hold on to the decoder, which can only have a few frames in use. */
+export async function copyOf(picture: PictureFrame, maxSide = MAX_IMAGE_SIDE): Promise<PictureFrame> {
+  const scale = Math.min(1, maxSide / Math.max(picture.width, picture.height));
+  const canvas = new OffscreenCanvas(Math.max(1, Math.round(picture.width * scale)), Math.max(1, Math.round(picture.height * scale)));
+  const context = canvas.getContext('2d');
+  if (context) picture.draw(context, 0, 0, picture.width, picture.height, 0, 0, canvas.width, canvas.height);
+  return new BitmapFrame(canvas.transferToImageBitmap(), picture);
 }
 
 async function openImage(file: Blob): Promise<PictureSource> {

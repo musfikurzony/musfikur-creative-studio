@@ -1,5 +1,6 @@
 import { AudioSampleSink, BlobSource, Input, type InputAudioTrack } from 'mediabunny';
 import { MEDIA_FORMATS } from '../media/formats';
+import { NeedsPageDecoderError } from '../media/NeedsPageDecoderError';
 
 export interface AudioReader {
   sampleRate: number;
@@ -15,9 +16,6 @@ export interface AudioReader {
 }
 
 export class NoSoundError extends Error {}
-
-/** Thrown in a worker when only the page itself can decode the file. */
-export class NeedsPageDecoderError extends Error {}
 
 /** Decoders need a moment to settle after a jump. That part is decoded and thrown away. */
 const PREROLL_SECONDS = 0.1;

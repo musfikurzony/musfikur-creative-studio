@@ -1,7 +1,7 @@
 import { frameToMicros, microsToFrame, type FrameRate, type Micros } from '@/core/time/micros';
 import { sourceTimeAt } from '@/core/timeline/picture';
 import { clipEnd, type Clip } from '@/core/timeline/timeline';
-import { BitmapFrame, type PictureFrame, type PictureSource } from './openPicture';
+import { copyOf, type PictureFrame, type PictureSource } from './openPicture';
 
 /** Decoded frames waiting to be shown. A 4K frame takes about 12 MB. */
 const READY = 4;
@@ -153,7 +153,7 @@ export class ClipFrames {
         for (const frame of frames.toReversed()) yield this.secondsIn(source, frame);
       }.bind(this);
       for await (const picture of source.frames(times())) {
-        const small = picture && !run.stopped ? await shrink(picture) : null;
+        const small = picture && !run.stopped ? await copyOf(picture, REVERSE_SIDE) : null;
         picture?.close();
         part.push({ frame: frames[frames.length - 1 - part.length] as number, picture: small });
         if (run.stopped) break;
@@ -219,12 +219,4 @@ export function secondsIn(source: PictureSource, clip: Clip, time: number): numb
   // A millisecond extra, because frame times are rounded.
   if (source.repeats) return Math.max(0, time - clip.start) / 1e6 + 0.001;
   return sourceTimeAt(clip, time) / 1e6;
-}
-
-async function shrink(picture: PictureFrame): Promise<PictureFrame> {
-  const scale = Math.min(1, REVERSE_SIDE / Math.max(picture.width, picture.height));
-  const canvas = new OffscreenCanvas(Math.max(1, Math.round(picture.width * scale)), Math.max(1, Math.round(picture.height * scale)));
-  const context = canvas.getContext('2d');
-  if (context) picture.draw(context, 0, 0, picture.width, picture.height, 0, 0, canvas.width, canvas.height);
-  return new BitmapFrame(await createImageBitmap(canvas), picture);
 }

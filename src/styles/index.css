@@ -49,6 +49,21 @@
   select {
     cursor: pointer;
   }
+  progress {
+    appearance: none;
+    overflow: hidden;
+    border-radius: 999px;
+    background: var(--color-line);
+  }
+  progress::-webkit-progress-bar {
+    background: var(--color-line);
+  }
+  progress::-webkit-progress-value {
+    background: var(--color-video);
+  }
+  progress::-moz-progress-bar {
+    background: var(--color-video);
+  }
   :focus-visible {
     outline: 2px solid var(--color-video);
     outline-offset: 2px;

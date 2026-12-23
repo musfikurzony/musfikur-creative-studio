@@ -66,3 +66,7 @@ export function sourceTimeAt(clip: Pick<Clip, 'start' | 'duration' | 'sourceStar
   const inside = Math.min(INSIDE, sourceLength(clip) / 2);
   return micros(clip.reversed ? clip.sourceStart + sourceLength(clip) - offset - inside : clip.sourceStart + offset + inside);
 }
+
+/** Whether anything would ever be seen. */
+export const hasPictures = ({ clips, tracks }: Pick<Project, 'clips' | 'tracks'>): boolean =>
+  tracks.some((track) => track.kind !== 'audio' && !track.hidden && clips.some((clip) => clip.trackId === track.id));

@@ -5,13 +5,14 @@ import { textSchema } from '../text/text';
 import type { Micros } from '../time/micros';
 import { EASINGS, KEY_PROPERTIES } from '../timeline/keys';
 import { ENTRANCE_IDS, TRANSITION_IDS } from '../timeline/motion';
+import { VIDEO_CONTAINERS, VIDEO_QUALITIES } from '../video/exportSettings';
 import { visualSchema } from '../visualizer/settings';
 
 // The site's security policy forbids eval, which zod otherwise tries to use for speed.
 z.config({ jitless: true });
 
 /**
- * The shared project format, version 9. This file is the single source of truth:
+ * The shared project format, version 10. This file is the single source of truth:
  * TypeScript types are derived from it and stored data is checked against it.
  *
  * Changing the shape of a saved project means raising CURRENT_SCHEMA_VERSION and
@@ -19,7 +20,7 @@ z.config({ jitless: true });
  *
  * Projects only reference media. The files themselves are stored separately and never modified.
  */
-export const CURRENT_SCHEMA_VERSION = 9;
+export const CURRENT_SCHEMA_VERSION = 10;
 
 export const MIN_CANVAS = 16;
 export const MAX_CANVAS = 7680;
@@ -149,9 +150,10 @@ const markerSchema = z.object({ id, time: positiveTime, label: z.string() });
 
 const exportSettingsSchema = z.object({
   /** For video. */
-  container: z.enum(['mp4', 'webm']),
+  container: z.enum(VIDEO_CONTAINERS),
   /** Null means "same as the project canvas". */
   resolution: z.object({ width: canvasSide, height: canvasSide }).nullable(),
+  quality: z.enum(VIDEO_QUALITIES),
   audio: z.object({
     format: z.enum(EXPORT_FORMAT_IDS),
     quality: z.int().positive(),

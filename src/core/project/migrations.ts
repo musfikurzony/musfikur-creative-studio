@@ -64,6 +64,11 @@ const migrations: Record<number, Migration> = {
     const { clips } = project;
     return Array.isArray(clips) ? { ...project, clips: clips.map((clip: object) => ({ visual: null, ...clip })) } : project;
   },
+  // Phase 13 exports videos.
+  9: (project) => {
+    const settings = project['exportSettings'];
+    return typeof settings === 'object' && settings !== null ? { ...project, exportSettings: { quality: 'standard', ...settings } } : project;
+  },
 };
 
 export type UnreadableReason = 'damaged' | 'too-new';

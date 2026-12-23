@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.13.0 (2026-12-23), Phase 13: video export
+
+- Export projects as MP4 or WebM, from 480p to 4K, whole or in part
+- A queue for audio and video exports, with time left and a cancel button for each
+- Finished videos can be watched in the Export Center
+- Pages start at their top on phones
+- Project format version 10. Older projects are converted when opened
+
 ## 0.12.0 (2026-12-23), Phase 12: music visualizer
 
 - Thirteen designs and seventeen ready-made styles that move with the sound of the project

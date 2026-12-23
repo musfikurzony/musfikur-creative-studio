@@ -3,6 +3,7 @@ import { expect, type Page } from '@playwright/test';
 import { level, listen, sine, wavFile } from './sound';
 import { button, clips, number, openAudioStudio, openVideoStudio, pixel, seconds, settled, watchPreview } from './studio';
 import { fixture, test } from './test';
+import { exportNow, previewPixels, unlike, watch } from './watch';
 
 const points = (page: Page) => page.getByTestId('volume-point');
 const key = async (page: Page, name: string, times = 1) => {
@@ -73,6 +74,7 @@ test('music gets quieter while someone speaks', async ({ page }) => {
 
 /** Section 13 of the specification: two videos, two sounds, an image, a text, a transition and an audio effect. */
 test('the sample project of the specification plays picture and sound together', async ({ page }) => {
+  test.slow();
   await watchPreview(page);
   await listen(page);
   await openVideoStudio(
@@ -139,4 +141,13 @@ test('the sample project of the specification plays picture and sound together',
   await key(page, 'Home');
   await key(page, 'ArrowRight', 2);
   await expect.poll(() => pixel(page, 0.49, 0.49)).toEqual(before);
+  // A finished video shows the same, and lasts as long.
+  await settled(page);
+  const seen = await previewPixels(page);
+  await page.getByRole('navigation', { name: 'Workspaces' }).getByRole('link', { name: 'Export' }).click();
+  await page.getByRole('form', { name: 'Video export' }).getByLabel('Size').selectOption('1280x720');
+  const length = Number(((await page.getByText(/^0:0\d\.\d, up to about/).textContent()) ?? '').slice(2, 6));
+  const film = await watch(page, await exportNow(page), [2 + 0.5 / 30]);
+  expect(Math.abs(film.seconds - length)).toBeLessThan(0.1);
+  expect(unlike(film.frames[0]!.pixels, seen)).toBeLessThan(6);
 });

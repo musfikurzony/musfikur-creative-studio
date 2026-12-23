@@ -150,7 +150,19 @@ Status: **Done** means built and tested. **Planned** means not built.
 | Background and logo | An image or a silent, repeated video behind everything, an image in the corner |
 | Visualizers are clips | They can be cut, trimmed, moved, layered, animated and graded like other pictures |
 
-Saved pictures are full size, up to 4K. Saving a visualizer as a video comes with video export in Phase 13.
+Saved pictures are full size, up to 4K.
+
+## Done (Phase 13)
+
+| Feature | Notes |
+|---|---|
+| Video export | MP4 (H.264) and WebM (VP9), with text, transitions, effects, visualizers and the whole mix. Uses other codecs where a browser lacks these |
+| Sizes | The project's own, 480p, 720p, 1080p, 1440p and 4K, in the shape of the project. Only sizes that the browser can make |
+| Quality | Three levels, with an estimate of the file size |
+| Part of a project | From one time to another, or what is selected on the timeline |
+| Progress | Percent and time left. Editing can go on meanwhile |
+| Queue | Audio and video exports wait for each other. Each can be cancelled |
+| Watch the result | The finished file plays in the Export Center, and can be added to the project |
 
 ## Pending (part of the interface, not built yet)
 
@@ -162,6 +174,5 @@ Saved pictures are full size, up to 4K. Saving a visualizer as a video comes wit
 
 | Area | Phase |
 |---|---|
-| Video rendering and export | 13 |
 | AI Studio | 14 |
 | Optimization, optional cloud sync | 15 |

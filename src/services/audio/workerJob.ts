@@ -1,4 +1,4 @@
-import { NeedsPageDecoderError } from './openAudio';
+import { NeedsPageDecoderError } from '../media/NeedsPageDecoderError';
 
 /** How a long job in a worker talks to the page. */
 export type JobMessage<Result> =
@@ -17,7 +17,7 @@ export function serveJob<Input, Result>(work: Work<Input, Result>): void {
       post({ type: 'done', result: await work(data, (fraction) => post({ type: 'progress', fraction })) });
     } catch (error) {
       if (error instanceof NeedsPageDecoderError) post({ type: 'needs-page' });
-      else post({ type: 'failed', message: error instanceof Error ? error.message : 'The sound can’t be read.' });
+      else post({ type: 'failed', message: error instanceof Error ? error.message : 'This file can’t be read.' });
     }
   };
 }
@@ -57,7 +57,7 @@ export function runJob<Input, Result>(
     worker.onerror = (event) => {
       event.preventDefault();
       worker.terminate();
-      reject(new Error('The sound reader stopped working. Reload the page and try again.'));
+      reject(new Error('The work stopped unexpectedly. Reload the page and try again.'));
     };
     worker.postMessage(input);
   });

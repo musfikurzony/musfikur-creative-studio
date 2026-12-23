@@ -1,5 +1,5 @@
 /// <reference lib="webworker" />
-import { NeedsPageDecoderError } from './openAudio';
+import { NeedsPageDecoderError } from '../media/NeedsPageDecoderError';
 import { MixReader, type SampleAnswer, type SampleRequest } from './sampleMix';
 
 const reader = new MixReader();
