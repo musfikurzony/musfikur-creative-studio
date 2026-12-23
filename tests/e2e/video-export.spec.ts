@@ -33,6 +33,8 @@ const middle = (frame: number) => (frame + 0.5) / 30;
 test.beforeEach(({ page }) => watchPreview(page));
 
 test('every frame is in an exported MP4, in order', async ({ page }) => {
+  // The export takes about a second, but the player needs a moment for each of the 120 jumps.
+  test.slow();
   await openVideoStudio(page, fixture('numbered.mp4'), ['numbered.mp4']);
   await openExport(page);
   await page.getByLabel('Size').selectOption('854x480');
