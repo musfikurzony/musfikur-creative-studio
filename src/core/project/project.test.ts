@@ -1,3 +1,4 @@
+import { DEFAULT_AUDIO_EXPORT } from '@/core/audio/exportFormats';
 import { describe, expect, it } from 'vitest';
 import { createProject, duplicateProject, uniqueName } from './createProject';
 import { parseProject, runMigrations, UnreadableProjectError } from './migrations';
@@ -74,6 +75,12 @@ describe('migrations', () => {
   it('opens version 2 projects, whose tracks had no volume', () => {
     const track = { id: 't', kind: 'audio', name: 'Audio 1', muted: true, solo: false, locked: false };
     expect(parseProject({ ...project(), schemaVersion: 2, tracks: [track] }).tracks).toEqual([{ ...track, volume: 0, pan: 0 }]);
+  });
+
+  it('opens version 4 projects, which had no audio export settings', () => {
+    const video = { container: 'webm', resolution: null };
+    const opened = parseProject({ ...project(), schemaVersion: 4, exportSettings: video });
+    expect(opened.exportSettings).toEqual({ ...video, audio: DEFAULT_AUDIO_EXPORT });
   });
 
   it.each([null, 'text', {}, { schemaVersion: 1 }, { schemaVersion: 0 }])('reports damaged data: %j', (raw) => {

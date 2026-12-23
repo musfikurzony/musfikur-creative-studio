@@ -22,7 +22,7 @@ export interface Workspace {
   /** What is still to come. Empty once the workspace is finished. */
   planned: PlannedGroup[];
   /** Some of the workspace can be used already. */
-  started?: boolean;
+  started?: string;
 }
 
 const NEUTRAL = 'var(--color-ink)';
@@ -35,7 +35,6 @@ export const WORKSPACES: readonly Workspace[] = [
     icon: AudioLines,
     accent: 'var(--color-audio)',
     summary: 'Record, edit and mix sound across multiple tracks.',
-    started: true,
     layout: 'editor',
     planned: [],
   },
@@ -130,9 +129,9 @@ export const WORKSPACES: readonly Workspace[] = [
     icon: Upload,
     accent: NEUTRAL,
     summary: 'Turn a finished project into a file you can share.',
+    started: 'Audio export works.',
     layout: 'page',
     planned: [
-      { title: 'Audio export', phase: 7, items: ['WAV, MP3 and FLAC', 'Full mix', 'Single track', 'Selected region'] },
       { title: 'Video export', phase: 13, items: ['MP4 and WebM', '1080p, and 4K where supported', 'Progress and cancel', 'Render queue'] },
     ],
   },
@@ -147,7 +146,7 @@ export const workspacePath = (workspace: WorkspaceId, projectId?: string): strin
 export const availability = ({ planned, started }: Workspace): string => {
   if (planned.length === 0) return 'Ready to use';
   const phases = [...new Set(planned.map((group) => group.phase))];
-  const prefix = started ? 'Playback and editing work. More in' : 'Planned for';
+  const prefix = started ? `${started} More in` : 'Planned for';
   if (phases.length === 1) return `${prefix} Phase ${phases[0]}`;
   const [first, last] = [Math.min(...phases), Math.max(...phases)];
   return `${prefix} Phases ${first}${last - first === phases.length - 1 && phases.length > 2 ? '–' : ' and '}${last}`;

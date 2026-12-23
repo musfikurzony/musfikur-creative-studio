@@ -1,17 +1,8 @@
 import { BACKUP_EXTENSION, readBackup, writeBackup, type BackupMedia } from '@/services/backup/projectBackup';
+import { safeFileName, saveFile } from '@/services/saveFile';
 import { mediaRepository, projectRepository } from '@/services/storage';
 import { useMediaStore } from '@/stores/mediaStore';
 import { useProjectStore } from '@/stores/projectStore';
-
-function download(file: Blob, name: string) {
-  const url = URL.createObjectURL(file);
-  const link = document.createElement('a');
-  link.href = url;
-  link.download = name;
-  link.click();
-  // The browser needs the address for a while after the click to finish a large download.
-  setTimeout(() => URL.revokeObjectURL(url), 10 * 60_000);
-}
 
 /** Saves a project and its media as one file. Returns how many media files were missing. */
 export async function saveBackup(projectId: string): Promise<{ missing: number }> {
@@ -24,8 +15,7 @@ export async function saveBackup(projectId: string): Promise<{ missing: number }
     const file = await mediaRepository.getFile(id);
     if (item && file) media.push({ item, file, thumbnail: (await mediaRepository.getThumbnail(id)) ?? null });
   }
-  const safeName = project.name.replace(/[\\/:*?"<>|]/g, '-').replace(/^\.+/, '') || 'project';
-  download(writeBackup({ project, media }), safeName + BACKUP_EXTENSION);
+  saveFile(writeBackup({ project, media }), safeFileName(project.name) + BACKUP_EXTENSION);
   return { missing: project.assets.length - media.length };
 }
 

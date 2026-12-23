@@ -4,7 +4,7 @@ import { clipEnd, timelineDuration } from '@/core/timeline/timeline';
 import type { MixReport } from '@/services/audio/analyzeMix';
 import type { MixSource } from '@/services/audio/MixRenderer';
 import { requestAnalysis } from '@/services/audio/requestAnalysis';
-import { mediaRepository } from '@/services/storage';
+import { filesFor } from '@/services/audio/mixFiles';
 
 export interface MixPart {
   source: MixSource;
@@ -26,18 +26,6 @@ export function partOf(project: Project, target: EditTarget | undefined): MixPar
     },
     range: 'range' in target ? target.range : { start: clip?.start ?? 0, end: clip ? clipEnd(clip) : 0 },
   };
-}
-
-/** Collects the files a part of the mix needs. */
-export async function filesFor({ clips }: Pick<MixSource, 'clips'>): Promise<Map<string, Blob>> {
-  const files = new Map<string, Blob>();
-  for (const id of new Set(clips.map((clip) => clip.assetId))) {
-    if (id === null) continue;
-    const file = await mediaRepository.getFile(id);
-    if (!file) throw new Error('A file is missing from this device. Replace it in Media first.');
-    files.set(id, file);
-  }
-  return files;
 }
 
 export async function analyzePart(

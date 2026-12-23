@@ -6,7 +6,7 @@ import {
   projectNameSchema,
   toSummary,
   type Project,
-  type ProjectSettings,
+  type ExportSettings, type ProjectSettings,
   type ProjectSummary,
 } from '@/core/project/schema';
 import { appendAudioClip } from '@/core/timeline/edit';
@@ -38,6 +38,8 @@ export interface ProjectState {
   createProject(name: string, settings: ProjectSettings): Promise<Project>;
   renameProject(id: string, name: string): Promise<void>;
   updateSettings(id: string, settings: ProjectSettings): Promise<void>;
+  /** Remembers how the user exported last. Not an edit, so not part of undo. */
+  updateExportSettings(id: string, exportSettings: ExportSettings): Promise<void>;
   addMedia(id: string, items: readonly MediaItem[]): Promise<void>;
   removeMedia(id: string, assetId: string): Promise<void>;
   /** Uses another file in place of a missing one. Can be undone. */
@@ -147,6 +149,10 @@ export function createProjectStore(repository: ProjectRepository) {
 
       async updateSettings(id, settings) {
         await change(id, (project) => ({ ...project, settings }));
+      },
+
+      async updateExportSettings(id, exportSettings) {
+        await change(id, (project) => ({ ...project, exportSettings }));
       },
 
       async addMedia(id, items) {

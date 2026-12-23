@@ -81,18 +81,27 @@ Status: **Done** means built and tested. **Planned** means not built.
 | Level meters | For the mix and the microphone, with a light that stays on after clipping |
 | Analysis | Spectrum, spectrogram, peak, RMS, loudness (LUFS), clipping, pauses and tempo, for a clip, a selection or the whole mix |
 
+## Done (Phase 7)
+
+| Feature | Notes |
+|---|---|
+| Audio export | WAV (16, 24, 32-bit float), MP3, FLAC. M4A and Ogg Opus where the browser can make them |
+| What to export | Full mix, one track, or every track as its own file, for the whole project or a part |
+| Options | Quality, stereo or mono, normalize, artist name. Remembered per project |
+| Background export | Progress and cancel. Work on in other workspaces meanwhile |
+| Clipping warning | After an export whose peaks were cut off |
+| Add to project media | Use an export as a new sound, for example to join different recordings |
+
 ## Pending (part of the interface, not built yet)
 
 | Feature | Phase |
 |---|---|
-| Joining different recordings into one clip | 7, needs audio export |
 | HEIC photos, album art from audio files | Not scheduled |
 
 ## Planned
 
 | Area | Phase |
 |---|---|
-| Audio export | 7 |
 | Video preview and timeline | 8 |
 | Video editing | 9 |
 | Text, transitions, effects | 10 |

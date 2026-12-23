@@ -1,3 +1,4 @@
+import { DEFAULT_AUDIO_EXPORT } from '../audio/exportFormats';
 import { CURRENT_SCHEMA_VERSION, projectSchema, type Project } from './schema';
 
 type RawProject = Record<string, unknown>;
@@ -25,6 +26,12 @@ const migrations: Record<number, Migration> = {
     const { clips } = project;
     if (!Array.isArray(clips)) return project;
     return { ...project, clips: clips.map((clip: object) => ({ gain: 0, speed: 1, keepPitch: true, pitch: 0, ...clip })) };
+  },
+  // Phase 7 remembers how sound was exported.
+  4: (project) => {
+    const settings = project['exportSettings'];
+    if (typeof settings !== 'object' || settings === null) return project;
+    return { ...project, exportSettings: { audio: DEFAULT_AUDIO_EXPORT, ...settings } };
   },
 };
 

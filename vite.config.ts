@@ -23,6 +23,8 @@ export default defineConfig({
   resolve: { alias: { '@': new URL('./src', import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1') } },
   // React, the router and zod load up front. Screens are split into their own files.
   build: { chunkSizeWarningLimit: 600 },
+  // Lets workers load the encoders only when they are needed.
+  worker: { format: 'es' },
   test: {
     environment: 'jsdom',
     include: ['src/**/*.test.{ts,tsx}'],

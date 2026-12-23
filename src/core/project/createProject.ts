@@ -1,3 +1,4 @@
+import { DEFAULT_AUDIO_EXPORT } from '../audio/exportFormats';
 import { CURRENT_SCHEMA_VERSION, MAX_NAME_LENGTH, projectSchema, type Project, type ProjectSettings } from './schema';
 
 /** crypto.randomUUID is missing on plain-http pages, such as a phone testing the dev server over Wi-Fi. */
@@ -22,7 +23,7 @@ export function createProject(name: string, settings: ProjectSettings, now = Dat
     transitions: [],
     keyframes: [],
     markers: [],
-    exportSettings: { container: 'mp4', resolution: null },
+    exportSettings: { container: 'mp4', resolution: null, audio: DEFAULT_AUDIO_EXPORT },
   } satisfies Project);
 }
 

@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.7.0 (2026-12-23), Phase 7: audio export
+
+- Export WAV, MP3 and FLAC, and M4A or Ogg Opus where the browser supports it
+- Full mix, single tracks or all tracks as files, for the whole project or a part
+- Normalize, progress, cancel, and a warning when the mix is too loud
+- Put an exported file back into the project
+- Licenses of all libraries are listed in `/licenses.txt`
+- Project format version 5. Older projects are converted when opened
+
 ## 0.6.0 (2026-12-23), Phase 6: effects, recording and analysis
 
 - 15 effects for tracks and the whole mix, adjustable while playing

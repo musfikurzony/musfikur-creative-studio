@@ -3,6 +3,7 @@ import { Link, useParams } from 'react-router';
 import { NotFound } from '@/app/ErrorScreens';
 import { buttonClass } from '@/components/ui/buttonStyles';
 import { StateMessage } from '@/components/ui/StateMessage';
+import { ExportPage } from '@/features/export/ExportPage';
 import { MediaLibraryPage } from '@/features/media/MediaLibraryPage';
 import { useProjectStore } from '@/stores/projectStore';
 import { useUiStore } from '@/stores/uiStore';
@@ -54,6 +55,8 @@ export function WorkspacePage() {
         <MediaLibraryPage project={project} />
       ) : workspace.layout === 'editor' ? (
         <EditorLayout workspace={workspace} project={project} />
+      ) : workspace.id === 'export' ? (
+        <ExportPage workspace={workspace} project={project} />
       ) : (
         <PlannedPage workspace={workspace} />
       )}

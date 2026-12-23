@@ -3,7 +3,7 @@
 Create. Edit. Visualize.
 
 A browser-based audio and video editor, built one tested milestone at a time.
-**Current release: Phase 6, effects and recording.** You can create projects, import media, record, add effects, and cut, arrange, fade and mix audio on
+**Current release: Phase 7, audio export.** You can create projects, import media, record, add effects, and cut, arrange, fade, mix and export audio on
 several tracks with undo. Video tools are not built yet.
 See [FEATURES.md](FEATURES.md) for what works today and [ROADMAP.md](ROADMAP.md) for what comes next.
 

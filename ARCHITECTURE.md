@@ -127,6 +127,12 @@ wait the same time, so tracks stay together. Unknown effect types from a newer v
 **Recordings line up with what was heard.** The recording and playback share one audio clock. The output and input delays that
 the browser reports are subtracted, so playing along lands in time. Samples are packed into blobs while recording, which browsers can move to disk.
 
+**Export uses Mediabunny with two WebAssembly encoders.** Browsers cannot make MP3 or FLAC themselves, so LAME (LGPL) and libFLAC (BSD) come
+from `@mediabunny/mp3-encoder` and `@mediabunny/flac-encoder` (MPL-2.0), loaded only when that format is chosen. FFmpeg.wasm would be a
+much larger download for the same result. `scripts/licenses.mjs` collects every license into `public/licenses.txt` on each build.
+
+**Exported files are written into blobs piece by piece**, so an hour of WAV does not have to fit in memory at once.
+
 ## Changes from the original specification
 
 | Specification | Now | Reason |
@@ -140,8 +146,8 @@ Added: `zod` (validation), `idb` (IndexedDB with promises), `react-router`, `rea
 ## Security
 
 `public/_headers` sets a strict Content Security Policy for Cloudflare Pages: only the app's own scripts run, and `eval`
-is blocked. zod is set to `jitless` because of this. FFmpeg.wasm will need `'wasm-unsafe-eval'`, and its multi-threaded
-build also needs `Cross-Origin-Opener-Policy` and `Cross-Origin-Embedder-Policy`. `npm run dev` and `npm run preview`
+is blocked. zod is set to `jitless` because of this. `'wasm-unsafe-eval'` allows only WebAssembly, for the MP3 and FLAC encoders. FFmpeg.wasm's multi-threaded
+build would need `Cross-Origin-Opener-Policy` and `Cross-Origin-Embedder-Policy`. `npm run dev` and `npm run preview`
 do not apply this file. To test with it, run `npm run build` then `npx wrangler pages dev`.
 
 Optional cloud APIs should be Pages Functions in this project, so everything stays on the `pages.dev` address.

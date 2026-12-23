@@ -1,11 +1,12 @@
 import * as z from 'zod';
+import { EXPORT_FORMAT_IDS } from '../audio/exportFormats';
 import type { Micros } from '../time/micros';
 
 // The site's security policy forbids eval, which zod otherwise tries to use for speed.
 z.config({ jitless: true });
 
 /**
- * The shared project format, version 4. This file is the single source of truth:
+ * The shared project format, version 5. This file is the single source of truth:
  * TypeScript types are derived from it and stored data is checked against it.
  *
  * Changing the shape of a saved project means raising CURRENT_SCHEMA_VERSION and
@@ -13,7 +14,7 @@ z.config({ jitless: true });
  *
  * Projects only reference media. The files themselves are stored separately and never modified.
  */
-export const CURRENT_SCHEMA_VERSION = 4;
+export const CURRENT_SCHEMA_VERSION = 5;
 
 export const MIN_CANVAS = 16;
 export const MAX_CANVAS = 7680;
@@ -113,9 +114,17 @@ const keyframeSchema = z.object({
 const markerSchema = z.object({ id, time: positiveTime, label: z.string() });
 
 const exportSettingsSchema = z.object({
+  /** For video. */
   container: z.enum(['mp4', 'webm']),
   /** Null means "same as the project canvas". */
   resolution: z.object({ width: canvasSide, height: canvasSide }).nullable(),
+  audio: z.object({
+    format: z.enum(EXPORT_FORMAT_IDS),
+    quality: z.int().positive(),
+    channels: z.literal([1, 2]),
+    normalize: z.boolean(),
+    artist: z.string().max(200),
+  }),
 });
 
 export const projectSchema = z.object({
@@ -139,6 +148,7 @@ export const projectSchema = z.object({
 });
 
 export type Project = z.infer<typeof projectSchema>;
+export type ExportSettings = z.infer<typeof exportSettingsSchema>;
 export type ProjectSettings = z.infer<typeof projectSettingsSchema>;
 
 /** The part of a project that lists need. Keeps clip data out of the library screen. */
