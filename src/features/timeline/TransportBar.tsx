@@ -1,21 +1,26 @@
-import { Pause, Play, SkipBack, Trash2, ZoomIn, ZoomOut } from 'lucide-react';
+import { Pause, Play, SkipBack, ZoomIn, ZoomOut } from 'lucide-react';
 import type { Ref } from 'react';
 import { buttonClass } from '@/components/ui/buttonStyles';
 import { Tip } from '@/components/ui/Tip';
 import { formatTimecode } from '@/core/time/format';
+import type { Project } from '@/core/project/schema';
 import type { Micros } from '@/core/time/micros';
 import { usePlaybackStore } from '@/stores/playbackStore';
+import { CommandButton } from './CommandButton';
+import { EditingGuide } from './EditingGuide';
 import { MAX_ZOOM } from './zoom';
 
 interface Props {
+  project: Project;
   duration: Micros;
   clockRef: Ref<HTMLSpanElement>;
   onStart(): void;
-  onRemove: (() => void) | undefined;
+  /** Starts or ends the time selection at the playhead. */
+  onSetEdge(edge: 'start' | 'end'): void;
   view: { zoom: number; fit: number; zoomIn(): void; zoomOut(): void; zoomToFit(): void };
 }
 
-export function TransportBar({ duration, clockRef, onStart, onRemove, view }: Props) {
+export function TransportBar({ project, duration, clockRef, onStart, onSetEdge, view }: Props) {
   const status = usePlaybackStore((state) => state.status);
   const active = status !== 'stopped';
   const empty = duration === 0;
@@ -44,12 +49,25 @@ export function TransportBar({ duration, clockRef, onStart, onRemove, view }: Pr
         </span>
         <span className="text-muted"> / {formatTimecode(duration)}</span>
       </p>
+      <div role="group" aria-label="Edit" className="flex flex-wrap items-center gap-1 sm:ml-3 sm:border-l sm:border-line sm:pl-3">
+        {(['split', 'cut', 'copy', 'paste', 'delete'] as const).map((id) => (
+          <CommandButton key={id} id={id} project={project} />
+        ))}
+        {(['start', 'end'] as const).map((edge) => (
+          <Tip key={edge} label={`${edge === 'start' ? 'Start' : 'End'} the selection at the playhead (${edge === 'start' ? '[' : ']'})`}>
+            <button
+              type="button"
+              aria-label={`${edge === 'start' ? 'Start' : 'End'} selection at playhead`}
+              disabled={empty}
+              className={buttonClass('ghost', 'icon', 'font-semibold')}
+              onClick={() => onSetEdge(edge)}
+            >
+              {edge === 'start' ? '[' : ']'}
+            </button>
+          </Tip>
+        ))}
+      </div>
       <div className="ml-auto flex items-center gap-1">
-        {onRemove && (
-          <button type="button" className={buttonClass('ghost', 'md', 'h-8')} onClick={onRemove}>
-            <Trash2 size={15} aria-hidden="true" /> Remove clip
-          </button>
-        )}
         <Tip label="Zoom out (−)">
           <button
             type="button"
@@ -75,6 +93,7 @@ export function TransportBar({ duration, clockRef, onStart, onRemove, view }: Pr
         <button type="button" disabled={empty} className={buttonClass('ghost', 'md', 'h-8')} onClick={view.zoomToFit}>
           Fit
         </button>
+        <EditingGuide />
       </div>
     </div>
   );

@@ -3,6 +3,7 @@ import { defaultSettings } from '@/core/project/presets';
 import { createDatabase } from '@/services/storage/database';
 import { createIndexedDbProjectRepository } from '@/services/storage/indexedDbProjectRepository';
 import type { ProjectRepository } from '@/services/storage/projectRepository';
+import { sampleItem } from '@/test/mediaSamples';
 import { createProjectStore } from './projectStore';
 
 let repository: ProjectRepository;
@@ -63,5 +64,51 @@ describe('project store', () => {
     expect(names()).toEqual(['Demo']);
     await store.getState().renameProject(project.id, 'Film');
     expect(store.getState().save).toBe('saved');
+  });
+
+  describe('undo', () => {
+    const clipStarts = () => {
+      const { current } = store.getState();
+      return current.status === 'ready' ? current.project.clips.map((clip) => clip.start) : undefined;
+    };
+    async function openWithClips() {
+      const project = await store.getState().createProject('Demo', defaultSettings());
+      await store.getState().openProject(project.id);
+      await store.getState().addMedia(project.id, [sampleItem('a')]);
+      await Promise.all([store.getState().addAudioClip(project.id, 'a'), store.getState().addAudioClip(project.id, 'a')]);
+      return project.id;
+    }
+
+    it('undoes and redoes saved edits, even when asked faster than they can be saved', async () => {
+      const id = await openWithClips();
+      expect(clipStarts()).toEqual([0, 2_000_000]);
+      const { step } = store.getState();
+      await Promise.all([step('undo'), step('undo'), step('undo')]);
+      expect((await repository.get(id))?.clips).toEqual([]);
+      await Promise.all([step('redo'), step('redo'), step('redo')]);
+      expect(clipStarts()).toEqual([0, 2_000_000]);
+      expect((await repository.get(id))?.clips).toHaveLength(2);
+    });
+
+    it('does not record an edit that failed', async () => {
+      const id = await openWithClips();
+      await expect(store.getState().addAudioClip(id, 'unknown')).rejects.toThrow('Only audio files');
+      expect(store.getState().history.past).toHaveLength(2);
+    });
+
+    it('never overwrites an edit from another tab', async () => {
+      const id = await openWithClips();
+      await repository.update(id, (project) => ({ ...project, clips: project.clips.slice(0, 1) }));
+      await expect(store.getState().step('undo')).rejects.toThrow('another tab');
+      expect(clipStarts()).toEqual([0]);
+      expect(store.getState().history.past).toEqual([]);
+    });
+
+    it('forgets the steps when another project is opened', async () => {
+      await openWithClips();
+      const other = await store.getState().createProject('Other', defaultSettings());
+      await store.getState().openProject(other.id);
+      expect(store.getState().history.past).toEqual([]);
+    });
   });
 });

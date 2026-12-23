@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 import type { MediaItem } from '@/core/media/schema';
-import { addAssets, removeAsset } from '@/core/project/assets';
+import { addAssets, removeAsset, replaceAsset } from '@/core/project/assets';
 import { createProject, duplicateProject, uniqueName } from '@/core/project/createProject';
 import {
   projectNameSchema,
@@ -9,7 +9,8 @@ import {
   type ProjectSettings,
   type ProjectSummary,
 } from '@/core/project/schema';
-import { appendAudioClip, removeClip } from '@/core/timeline/timeline';
+import { appendAudioClip } from '@/core/timeline/edit';
+import { EMPTY_HISTORY, HistoryMismatchError, planStep, record, type History } from '@/core/timeline/history';
 import { projectRepository } from '@/services/storage';
 import type { ProjectRepository, UnreadableProject } from '@/services/storage/projectRepository';
 import { errorMessage } from './errorMessage';
@@ -28,6 +29,8 @@ export interface ProjectState {
     | { status: 'ready'; id: string; project: Project };
   /** State of the most recent write. */
   save: 'saved' | 'saving' | 'error';
+  /** Timeline edits of the open project that can be undone or redone. Lasts until the project is closed. */
+  history: History;
 
   loadLibrary(): Promise<void>;
   openProject(id: string): Promise<void>;
@@ -37,8 +40,13 @@ export interface ProjectState {
   updateSettings(id: string, settings: ProjectSettings): Promise<void>;
   addMedia(id: string, items: readonly MediaItem[]): Promise<void>;
   removeMedia(id: string, assetId: string): Promise<void>;
-  addAudioClip(id: string, assetId: string): Promise<void>;
-  removeClip(id: string, clipId: string): Promise<void>;
+  /** Uses another file in place of a missing one. Can be undone. */
+  replaceMedia(id: string, assetId: string, item: MediaItem): Promise<void>;
+  /** Every change to the timeline goes through here, so that it can be undone. Edits run one after another. */
+  edit(id: string, label: string, recipe: (project: Project) => Project): Promise<void>;
+  addAudioClip(id: string, assetId: string): Promise<string | undefined>;
+  /** Does nothing when there is no such step. */
+  step(direction: 'undo' | 'redo'): Promise<void>;
   duplicateProject(id: string): Promise<Project>;
   /** Adds a project from a backup as a new project. Never replaces an existing one. */
   restoreProject(project: Project): Promise<Project>;
@@ -49,6 +57,8 @@ export interface ProjectState {
 export function createProjectStore(repository: ProjectRepository) {
   return create<ProjectState>()((set, get) => {
     let pendingWrites = 0;
+    /** Edits and undo steps each build on the one before, so they never overlap. */
+    let edits: Promise<unknown> = Promise.resolve();
 
     async function write<T>(action: () => Promise<T>): Promise<T> {
       pendingWrites += 1;
@@ -72,17 +82,30 @@ export function createProjectStore(repository: ProjectRepository) {
         },
       }));
 
-    async function change(id: string, recipe: (project: Project) => Project): Promise<void> {
+    async function change(id: string, recipe: (project: Project) => Project): Promise<Project> {
       const project = await write(() => repository.update(id, recipe));
       putInLibrary(project);
       const { current } = get();
       if (current.status === 'ready' && current.id === id) set({ current: { status: 'ready', id, project } });
+      return project;
     }
+
+    function inTurn<T>(action: () => Promise<T>): Promise<T> {
+      const result = edits.then(action);
+      edits = result.catch(() => undefined);
+      return result;
+    }
+
+    const isOpen = (id: string) => {
+      const { current } = get();
+      return current.status === 'ready' && current.id === id;
+    };
 
     return {
       library: { status: 'idle', projects: [], unreadable: [] },
       current: { status: 'none' },
       save: 'saved',
+      history: EMPTY_HISTORY,
 
       async loadLibrary() {
         // Keep showing what we have while refreshing.
@@ -96,7 +119,7 @@ export function createProjectStore(repository: ProjectRepository) {
 
       async openProject(id) {
         const loading = { status: 'loading' as const, id };
-        set({ current: loading, save: 'saved' });
+        set({ current: loading, save: 'saved', history: EMPTY_HISTORY });
         let next: ProjectState['current'];
         try {
           const project = await repository.get(id);
@@ -108,7 +131,7 @@ export function createProjectStore(repository: ProjectRepository) {
         if (get().current === loading) set({ current: next });
       },
 
-      closeProject: () => set({ current: { status: 'none' } }),
+      closeProject: () => set({ current: { status: 'none' }, history: EMPTY_HISTORY }),
 
       async createProject(name, settings) {
         const project = createProject(name, settings);
@@ -122,15 +145,51 @@ export function createProjectStore(repository: ProjectRepository) {
         await change(id, (project) => ({ ...project, name: cleanName }));
       },
 
-      updateSettings: (id, settings) => change(id, (project) => ({ ...project, settings })),
+      async updateSettings(id, settings) {
+        await change(id, (project) => ({ ...project, settings }));
+      },
 
-      addMedia: (id, items) => change(id, (project) => addAssets(project, items)),
+      async addMedia(id, items) {
+        await change(id, (project) => addAssets(project, items));
+      },
 
-      removeMedia: (id, assetId) => change(id, (project) => removeAsset(project, assetId)),
+      async removeMedia(id, assetId) {
+        await change(id, (project) => removeAsset(project, assetId));
+      },
 
-      addAudioClip: (id, assetId) => change(id, (project) => appendAudioClip(project, assetId)),
+      replaceMedia: (id, assetId, item) => get().edit(id, 'Replace file', (project) => replaceAsset(project, assetId, item)),
 
-      removeClip: (id, clipId) => change(id, (project) => removeClip(project, clipId)),
+      edit: (id, label, recipe) =>
+        inTurn(async () => {
+          let before: Project | undefined;
+          const after = await change(id, (project) => recipe((before = project)));
+          if (before && isOpen(id)) set({ history: record(get().history, label, before, after) });
+        }),
+
+      async addAudioClip(id, assetId) {
+        let clipId: string | undefined;
+        await get().edit(id, 'Add clip', (project) => {
+          const result = appendAudioClip(project, assetId);
+          clipId = result.selectClip;
+          return result.project;
+        });
+        return clipId;
+      },
+
+      step: (direction) =>
+        inTurn(async () => {
+          const { current, history } = get();
+          const plan = planStep(history, direction);
+          if (current.status !== 'ready' || !plan) return;
+          try {
+            await change(current.id, plan.apply);
+            if (isOpen(current.id)) set({ history: plan.history });
+          } catch (error) {
+            // Show what the other tab did, and start afresh from there.
+            if (error instanceof HistoryMismatchError) await get().openProject(current.id);
+            throw error;
+          }
+        }),
 
       async restoreProject(source) {
         const names = get().library.projects.map((p) => p.name);

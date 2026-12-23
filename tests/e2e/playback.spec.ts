@@ -1,26 +1,8 @@
 import { expect, type Page } from '@playwright/test';
-import { createProject, fixture, noSidewaysScroll, test } from './test';
+import { button, clips, clock, openAudioStudio, seconds } from './studio';
+import { fixture, noSidewaysScroll, test } from './test';
 import { level, listen, sine, wavFile } from './sound';
 
-type Files = Parameters<ReturnType<Page['getByTestId']>['setInputFiles']>[0];
-
-async function openAudioStudio(page: Page, files: Files, names: string[]) {
-  await createProject(page, 'Song');
-  await page.getByRole('navigation', { name: 'Workspaces' }).getByRole('link', { name: 'Audio Studio' }).click();
-  await page.getByTestId('audio-picker').setInputFiles(files);
-  for (const [index, name] of names.entries()) {
-    await page.getByRole('button', { name: `Add ${name} to timeline` }).click();
-    await expect(clips(page)).toHaveCount(index + 1);
-  }
-}
-
-const clips = (page: Page) => page.locator('[data-clip-id]');
-const clock = (page: Page) => page.getByTestId('clock');
-const seconds = async (page: Page) => {
-  const [minutes, rest] = ((await clock(page).textContent()) ?? '').trim().split(':');
-  return Number(minutes) * 60 + Number(rest);
-};
-const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
 /** How much of a clip's waveform picture is drawn on. */
 const inkShare = (page: Page) =>
   clips(page)
@@ -172,7 +154,7 @@ test('keyboard, zoom, removing a clip and reload', async ({ page, isMobile }) =>
   await noSidewaysScroll(page);
 
   await clips(page).first().click();
-  await expect(clips(page).first()).toHaveAttribute('aria-pressed', 'true');
+  await expect(clips(page).first().getByRole('button')).toHaveAttribute('aria-pressed', 'true');
   await page.keyboard.press('Delete');
   await expect(clips(page)).toHaveCount(1);
   await page.reload();

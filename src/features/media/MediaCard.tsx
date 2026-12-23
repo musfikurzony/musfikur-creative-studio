@@ -1,4 +1,4 @@
-import { FolderMinus, FolderPlus, Info, Trash2, TriangleAlert } from 'lucide-react';
+import { FolderMinus, FolderPlus, Info, Replace, Trash2, TriangleAlert } from 'lucide-react';
 import { useRef, useState, type ReactNode } from 'react';
 import { ActionMenu, type MenuAction } from '@/components/ui/ActionMenu';
 import type { MediaItem } from '@/core/media/schema';
@@ -8,6 +8,7 @@ import { notify } from '@/stores/notificationStore';
 import { useProjectStore } from '@/stores/projectStore';
 import { DeleteMediaDialog } from './DeleteMediaDialog';
 import { describeMedia } from './formatMedia';
+import { replaceMedia } from './importMedia';
 import { MediaDetailsDialog } from './MediaDetailsDialog';
 import { MediaThumbnail, MissingThumbnail } from './MediaThumbnail';
 
@@ -68,13 +69,26 @@ export function MediaCard({ item, project }: { item: MediaItem; project: Project
 
 /** A file the project refers to that is no longer in the library. */
 export function MissingMediaCard({ asset, project }: { asset: Project['assets'][number]; project: Project }) {
+  const picker = useRef<HTMLInputElement>(null);
+  const replace: MenuAction = { label: 'Replace file', icon: Replace, onSelect: () => picker.current?.click() };
   return (
     <Card
       thumbnail={<MissingThumbnail />}
       title={<span className="block truncate">{asset.name}</span>}
-      menu={<ActionMenu label={`Actions for ${asset.name}`} actions={[removeFrom(project, asset.id)]} />}
+      menu={<ActionMenu label={`Actions for ${asset.name}`} actions={[replace, removeFrom(project, asset.id)]} />}
     >
       <p className="text-[13px] text-danger">Missing from this device</p>
+      <input
+        ref={picker}
+        type="file"
+        hidden
+        data-testid={`replace-${asset.name}`}
+        onChange={(event) => {
+          const file = event.target.files?.[0];
+          if (file) void replaceMedia(file, project.id, asset.id);
+          event.target.value = '';
+        }}
+      />
     </Card>
   );
 }

@@ -6,6 +6,7 @@ import type { Project } from '@/core/project/schema';
 import { formatDuration } from '@/features/media/formatMedia';
 import { importMedia } from '@/features/media/importMedia';
 import { ImportStatus } from '@/features/media/ImportStatus';
+import { useEditorStore } from '@/stores/editorStore';
 import { errorMessage } from '@/stores/errorMessage';
 import { useMediaStore } from '@/stores/mediaStore';
 import { notify } from '@/stores/notificationStore';
@@ -19,7 +20,8 @@ export function ProjectSounds({ project }: { project: Project }) {
 
   async function add(assetId: string) {
     try {
-      await useProjectStore.getState().addAudioClip(project.id, assetId);
+      const clipId = await useProjectStore.getState().addAudioClip(project.id, assetId);
+      useEditorStore.getState().selectClip(clipId);
     } catch (error) {
       notify({ tone: 'error', title: 'The sound wasn’t added', detail: errorMessage(error) });
     }

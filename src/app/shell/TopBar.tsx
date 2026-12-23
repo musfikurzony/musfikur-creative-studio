@@ -3,6 +3,7 @@ import { Link, useParams } from 'react-router';
 import { buttonClass } from '@/components/ui/buttonStyles';
 import { Logo } from '@/components/ui/Logo';
 import { Tip } from '@/components/ui/Tip';
+import { UndoButtons } from '@/features/timeline/UndoButtons';
 import { useProjectStore } from '@/stores/projectStore';
 import { ProjectTitle } from './ProjectTitle';
 import { DesktopWorkspaceNav } from './WorkspaceNav';
@@ -26,7 +27,12 @@ export function TopBar() {
           <LayoutGrid size={17} aria-hidden="true" />
         </Link>
       </Tip>
-      {current.status === 'ready' && <ProjectTitle key={current.id} project={current.project} />}
+      {current.status === 'ready' && (
+        <>
+          <ProjectTitle key={current.id} project={current.project} />
+          <UndoButtons />
+        </>
+      )}
       <div className="ml-auto">
         <DesktopWorkspaceNav />
       </div>

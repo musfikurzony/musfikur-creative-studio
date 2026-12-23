@@ -10,6 +10,10 @@ export async function importMedia(files: readonly File[], projectId: string | un
     .importFiles(files, projectId ? (item) => useProjectStore.getState().addMedia(projectId, [item]) : undefined);
 }
 
+/** Imports a file and uses it wherever the project used a missing one. */
+export const replaceMedia = (file: File, projectId: string, assetId: string): Promise<void> =>
+  useMediaStore.getState().importFiles([file], (item) => useProjectStore.getState().replaceMedia(projectId, assetId, item));
+
 /** Dropping a folder gives us an entry that cannot be read, so folders are left out with an explanation. */
 export function droppedFiles(transfer: DataTransfer): File[] {
   const files: File[] = [];

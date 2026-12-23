@@ -17,7 +17,7 @@ const START_DELAY_SECONDS = 0.06;
 const FADE_SECONDS = 0.008;
 
 interface Session {
-  /** Time on the audio clock at which `from` is heard. */
+  /** Time on the audio clock at which `from` is heard, always on a whole sample. */
   startTime: number;
   from: Micros;
   output: GainNode;
@@ -53,6 +53,7 @@ export class PlaybackEngine {
 
   /** Replaces what is on the timeline. If it is playing, it carries on from the same place. */
   setClips(clips: readonly Clip[]): void {
+    if (clips === this.clips) return;
     this.clips = clips;
     this.duration = micros(clips.reduce((end, clip) => Math.max(end, clipEnd(clip)), 0));
     const used = new Set(clips.map((clip) => clip.assetId));
@@ -122,7 +123,7 @@ export class PlaybackEngine {
     await Promise.all([resumed, ...first.map(async (clip) => (await clip)?.primed)]);
     if (session.stopped) return;
 
-    session.startTime = context.currentTime + START_DELAY_SECONDS;
+    session.startTime = Math.ceil((context.currentTime + START_DELAY_SECONDS) * context.sampleRate) / context.sampleRate;
     output.gain.setValueAtTime(0, session.startTime);
     output.gain.linearRampToValueAtTime(1, session.startTime + FADE_SECONDS);
     this.events.onStatus('playing');
@@ -137,10 +138,10 @@ export class PlaybackEngine {
     if (session.stopped) return undefined;
     try {
       const reader = await this.getReader(clip.assetId as string);
-      const skipped = Math.max(0, session.from - clip.start);
       const { sampleRate } = this.getContext();
-      const frames = Math.round((microsToSeconds(clip.duration) - skipped / 1e6) * sampleRate);
-      const stream = new ClipStream(reader, microsToSeconds(micros(clip.sourceStart + skipped)), frames, sampleRate);
+      const { first, end } = frameSpan(clip, session.from, sampleRate);
+      const offset = (session.from - clip.start) / 1e6 + first / sampleRate;
+      const stream = new ClipStream(reader, clip, offset, end - first, sampleRate);
       if (session.stopped) return undefined;
       session.streams.add(stream);
       const primed = stream.next();
@@ -162,8 +163,7 @@ export class PlaybackEngine {
     const opened = await opening;
     if (!opened || session.stopped) return;
     const { sampleRate } = context;
-    // Whole sample positions throughout, so that neighbouring blocks meet exactly.
-    let frame = Math.round((session.startTime + Math.max(0, clip.start - session.from) / 1e6) * sampleRate);
+    let frame = Math.round(session.startTime * sampleRate) + frameSpan(clip, session.from, sampleRate).first;
     try {
       for (let block = await opened.first; block && !session.stopped; block = await opened.stream.next()) {
         this.scheduleBlock(block, frame, session, context);
@@ -260,4 +260,13 @@ export class PlaybackEngine {
     this.readers.delete(id);
     reader?.then((r) => r.close()).catch(() => undefined);
   }
+}
+
+/**
+ * Which samples a clip fills, counted from `from`. Both ends are rounded from their own time and never from
+ * a length, so clips that touch on the timeline meet on exactly the same sample.
+ */
+function frameSpan(clip: Clip, from: Micros, sampleRate: number) {
+  const frameAt = (time: number) => Math.max(0, Math.round(((time - from) / 1e6) * sampleRate));
+  return { first: frameAt(clip.start), end: frameAt(clipEnd(clip)) };
 }

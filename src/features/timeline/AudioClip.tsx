@@ -4,9 +4,11 @@ import type { Clip } from '@/core/timeline/timeline';
 import { microsToSeconds } from '@/core/time/micros';
 import { formatDuration } from '@/features/media/formatMedia';
 import { useWaveformStore } from '@/stores/waveformStore';
+import type { Grip } from './useClipGestures';
 import { WaveformCanvas } from './WaveformCanvas';
 
 interface Props {
+  /** With crossfades worked out, as from audibleClips. */
   clip: Clip;
   name: string;
   zoom: number;
@@ -16,7 +18,9 @@ interface Props {
   selected: boolean;
 }
 
-const TITLE_HEIGHT = 22;
+const TITLE_HEIGHT = 24;
+/** Narrower clips have no room for handles. Zoom in to reach them. */
+const MIN_WIDTH_FOR_HANDLES = 36;
 
 export function AudioClip({ clip, name, zoom, visibleFrom, visibleTo, height, selected }: Props) {
   const assetId = clip.assetId ?? '';
@@ -27,50 +31,96 @@ export function AudioClip({ clip, name, zoom, visibleFrom, visibleTo, height, se
   const from = Math.max(0, visibleFrom - 200 - left);
   const to = Math.min(width, visibleTo + 200 - left);
   const visible = to > from;
+  const labelLeft = Math.max(0, visibleFrom - left);
 
   useEffect(() => {
     if (visible && assetId) useWaveformStore.getState().load(assetId);
   }, [visible, assetId]);
 
   return (
-    <button
-      type="button"
-      data-clip-id={clip.id}
-      aria-pressed={selected}
-      aria-label={`${name}, ${formatDuration(clip.duration)}, starts at ${formatDuration(clip.start)}`}
-      className={cx(
-        'absolute top-0 overflow-hidden rounded-md border text-left -outline-offset-2',
-        selected ? 'border-ink bg-audio/25' : 'border-audio/50 bg-audio/12 hover:bg-audio/18',
-      )}
-      style={{ left, width, height }}
-    >
+    <div data-clip-id={clip.id} className="group absolute top-0" style={{ left, width, height }}>
+      <button
+        type="button"
+        data-clip-button
+        aria-pressed={selected}
+        aria-label={`${name}, ${formatDuration(clip.duration)}, starts at ${formatDuration(clip.start)}${clip.reversed ? ', reversed' : ''}`}
+        className={cx(
+          'absolute inset-0 cursor-text rounded-md border -outline-offset-2',
+          selected ? 'border-ink bg-audio/25' : 'border-audio/50 bg-audio/12 group-hover:bg-audio/18',
+        )}
+      />
       {visible && (
         <>
-          <span
-            className="absolute top-0 truncate px-2 text-[12px] leading-[22px]"
-            style={{ left: Math.max(0, visibleFrom - left), maxWidth: Math.max(0, Math.min(width, visibleTo - left) - Math.max(0, visibleFrom - left)) }}
+          {/* Dragging the title bar moves the clip. */}
+          <div
+            data-grip={'move' satisfies Grip}
+            className="absolute inset-x-0 top-0 cursor-grab touch-none overflow-hidden rounded-t-md bg-audio/20 select-none active:cursor-grabbing"
+            style={{ height: TITLE_HEIGHT }}
           >
-            {name}
-          </span>
-          <span className="absolute text-audio" style={{ left: from, top: TITLE_HEIGHT }}>
+            <span
+              className="absolute top-0 truncate px-2 text-[12px] leading-6"
+              style={{ left: labelLeft, maxWidth: Math.max(0, Math.min(width, visibleTo - left) - labelLeft) }}
+            >
+              {clip.reversed && '◀ '}
+              {name}
+            </span>
+          </div>
+          <span className="pointer-events-none absolute text-audio" style={{ left: from, top: TITLE_HEIGHT }}>
             {entry?.status === 'ready' ? (
               <WaveformCanvas
                 waveform={entry.waveform}
-                startSeconds={microsToSeconds(clip.sourceStart) + from / zoom}
+                clip={clip}
+                from={from / zoom}
                 zoom={zoom}
                 width={to - from}
                 height={height - TITLE_HEIGHT - 4}
               />
             ) : (
-              <span className={cx('px-2 text-[12px] whitespace-nowrap', entry?.status === 'failed' ? 'text-danger' : 'text-muted')}>
+              <span className={cx('block truncate px-2 text-[12px]', entry?.status === 'failed' ? 'text-danger' : 'text-muted')} style={{ maxWidth: to - from }}>
                 {entry?.status === 'failed'
                   ? entry.message
                   : `Reading sound… ${entry?.progress ? `${Math.round(entry.progress * 100)}%` : ''}`}
               </span>
             )}
           </span>
+          {width >= MIN_WIDTH_FOR_HANDLES && (
+            <>
+              <TrimHandle grip="trim-start" selected={selected} />
+              <TrimHandle grip="trim-end" selected={selected} />
+              <FadeHandle grip="fade-in" x={Math.min(width - 12, microsToSeconds(clip.fadeIn) * zoom)} selected={selected} />
+              <FadeHandle grip="fade-out" x={Math.max(0, width - 12 - microsToSeconds(clip.fadeOut) * zoom)} selected={selected} />
+            </>
+          )}
         </>
       )}
-    </button>
+    </div>
+  );
+}
+
+// Handles are for pointers only. The Clip panel offers the same with fields that work from a keyboard.
+function TrimHandle({ grip, selected }: { grip: Grip; selected: boolean }) {
+  return (
+    <span
+      data-grip={grip}
+      className={cx(
+        'absolute inset-y-0 z-1 w-2 cursor-ew-resize touch-none after:absolute after:inset-y-6 after:left-0.75 after:w-0.5 after:rounded-full after:bg-ink/70 pointer-coarse:w-4',
+        grip === 'trim-start' ? 'left-0' : 'right-0',
+        !selected && 'after:opacity-0 group-hover:after:opacity-100',
+      )}
+    />
+  );
+}
+
+function FadeHandle({ grip, x, selected }: { grip: Grip; x: number; selected: boolean }) {
+  return (
+    <span
+      data-grip={grip}
+      title={grip === 'fade-in' ? 'Drag to fade in' : 'Drag to fade out'}
+      className={cx(
+        'absolute z-2 size-3 cursor-ew-resize touch-none rounded-full border border-bg bg-ink before:absolute before:-inset-1 pointer-coarse:before:-inset-2.5',
+        !selected && 'opacity-0 group-hover:opacity-100 pointer-coarse:pointer-events-none',
+      )}
+      style={{ left: x, top: TITLE_HEIGHT + 2 }}
+    />
   );
 }

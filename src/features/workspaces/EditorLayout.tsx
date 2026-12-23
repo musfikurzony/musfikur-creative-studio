@@ -13,9 +13,12 @@ import { buttonClass } from '@/components/ui/buttonStyles';
 import { StateMessage } from '@/components/ui/StateMessage';
 import { Tip } from '@/components/ui/Tip';
 import type { Project } from '@/core/project/schema';
+import { ClipProperties } from '@/features/timeline/ClipProperties';
+import { EditTools } from '@/features/timeline/EditTools';
 import { ProjectSounds } from '@/features/timeline/ProjectSounds';
 import { Timeline } from '@/features/timeline/Timeline';
 import { PlannedFeatures } from './PlannedFeatures';
+import { useEditorStore } from '@/stores/editorStore';
 import { ProjectProperties } from './ProjectProperties';
 import { workspacePath, type Workspace } from './registry';
 import { useMediaQuery } from './useMediaQuery';
@@ -85,9 +88,9 @@ function DesktopEditor({ workspace, project }: Props) {
         maxSize={420}
         groupResizeBehavior="preserve-pixel-size"
       >
-        <PanelBody title="Project settings">
-          <ProjectProperties key={project?.id} project={project} />
-        </PanelBody>
+        <section aria-label="Properties" className="h-full overflow-y-auto bg-surface px-4 pt-3 pb-5">
+          <Properties project={project} />
+        </section>
       </Panel>
     </Group>
   );
@@ -142,7 +145,7 @@ function StackedEditor({ workspace, project }: Props) {
           <Stage workspace={workspace} project={project} />
         </div>
       )}
-      <div className="h-68 border-y border-line">
+      <div className="h-100 border-y border-line">
         <TimelineArea workspace={workspace} project={project} />
       </div>
       <div className="grid gap-8 p-4 sm:grid-cols-2">
@@ -150,12 +153,29 @@ function StackedEditor({ workspace, project }: Props) {
           <h2 className="mb-3 font-semibold">Tools</h2>
           <Tools workspace={workspace} project={project} />
         </section>
-        <section className={isAudio ? undefined : 'max-sm:order-first'}>
-          <h2 className="mb-3 font-semibold">Project settings</h2>
-          <ProjectProperties key={project?.id} project={project} />
+        <section aria-label="Properties" className="max-sm:order-first">
+          <Properties project={project} />
         </section>
       </div>
     </div>
+  );
+}
+
+/** The selected clip, if any, and the project's settings. */
+function Properties({ project }: { project: Project | undefined }) {
+  const clipId = useEditorStore((state) => state.clipId);
+  const clip = project?.clips.find((c) => c.id === clipId);
+  return (
+    <>
+      {project && clip && (
+        <div className="mb-5 border-b border-line pb-5">
+          <h2 className="mb-3 font-semibold">Clip</h2>
+          <ClipProperties key={clip.id} project={project} clip={clip} />
+        </div>
+      )}
+      <h2 className="mb-3 font-semibold">Project settings</h2>
+      <ProjectProperties key={project?.id} project={project} />
+    </>
   );
 }
 
@@ -163,7 +183,12 @@ function Tools({ workspace, project }: Props) {
   const isAudio = workspace.id === 'audio';
   return (
     <>
-      {isAudio && project && <ProjectSounds project={project} />}
+      {isAudio && project && (
+        <>
+          <ProjectSounds project={project} />
+          <EditTools project={project} />
+        </>
+      )}
       <p className={isAudio && project ? 'mt-6 mb-4 border-t border-line pt-4 text-muted' : 'mb-4 text-muted'}>
         {isAudio ? 'These tools come next.' : 'These tools aren’t built yet.'}
       </p>

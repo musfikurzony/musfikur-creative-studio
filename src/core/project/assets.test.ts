@@ -26,6 +26,6 @@ it('removes a file unless the timeline uses it', () => {
   const withSong = addAssets(project, [song]);
   expect(removeAsset(withSong, 'song').assets).toEqual([]);
   const zero = micros(0);
-  const clip = { id: 'c', trackId: 't', assetId: 'song', start: zero, duration: micros(5), sourceStart: zero };
+  const clip = { id: 'c', trackId: 't', assetId: 'song', start: zero, duration: micros(5), sourceStart: zero, fadeIn: zero, fadeOut: zero, reversed: false };
   expect(() => removeAsset({ ...withSong, clips: [clip] }, 'song')).toThrow('Remove its clips first');
 });

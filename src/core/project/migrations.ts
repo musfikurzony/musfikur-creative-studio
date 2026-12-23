@@ -7,7 +7,14 @@ type Migration = (project: RawProject) => RawProject;
  * migrations[n] turns a version n project into version n + 1.
  * Steps are permanent: never edit one that has shipped, add the next one.
  */
-const migrations: Record<number, Migration> = {};
+const migrations: Record<number, Migration> = {
+  // Clips can fade and play backwards.
+  1: (project) => {
+    const { clips } = project;
+    if (!Array.isArray(clips)) return project;
+    return { ...project, clips: clips.map((clip: object) => ({ fadeIn: 0, fadeOut: 0, reversed: false, ...clip })) };
+  },
+};
 
 export type UnreadableReason = 'damaged' | 'too-new';
 

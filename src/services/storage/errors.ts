@@ -1,3 +1,4 @@
+import { EditError } from '@/core/project/EditError';
 import { UnreadableProjectError } from '@/core/project/migrations';
 
 /** A storage failure with a message that can be shown to the user as it is. */
@@ -9,7 +10,7 @@ export class StorageError extends Error {
 }
 
 export function toStorageError(error: unknown): Error {
-  if (error instanceof StorageError || error instanceof UnreadableProjectError) return error;
+  if (error instanceof StorageError || error instanceof UnreadableProjectError || error instanceof EditError) return error;
   const name = error instanceof Error ? error.name : '';
   if (name === 'QuotaExceededError') {
     return new StorageError('This browser is out of storage space. Free up some space and try again.', { cause: error });

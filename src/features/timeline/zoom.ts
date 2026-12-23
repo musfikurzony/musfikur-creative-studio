@@ -9,6 +9,7 @@ export const END_SPACE = 80;
 export const fitZoom = (seconds: number, width: number): number =>
   Math.min(MAX_ZOOM, Math.max(ABSOLUTE_MIN_ZOOM, seconds > 0 && width > END_SPACE ? (width - END_SPACE) / seconds : 40));
 
+/** Zooming out stops where everything fits. */
 export const clampZoom = (zoom: number, fit: number): number => Math.min(MAX_ZOOM, Math.max(Math.min(fit, 40), zoom));
 
 /** The scroll position that keeps the moment under `anchorX` where it is while the zoom changes. */

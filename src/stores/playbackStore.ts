@@ -8,6 +8,8 @@ import { notify } from './notificationStore';
 
 interface PlaybackState {
   status: PlaybackStatus;
+  /** Changes with every jump, so the screen knows to look at the position again. */
+  jumps: number;
   setClips(clips: readonly Clip[]): void;
   toggle(): void;
   pause(): void;
@@ -33,6 +35,7 @@ export const usePlaybackStore = create<PlaybackState>()((set, get) => {
   );
   return {
     status: 'stopped',
+    jumps: 0,
     setClips: (clips) => engine.setClips(clips),
     toggle: () => {
       if (get().status === 'stopped') {
@@ -43,7 +46,10 @@ export const usePlaybackStore = create<PlaybackState>()((set, get) => {
       } else engine.pause();
     },
     pause: () => engine.pause(),
-    seek: (position) => engine.seek(position),
+    seek: (position) => {
+      engine.seek(position);
+      set(({ jumps }) => ({ jumps: jumps + 1 }));
+    },
     getPosition: () => engine.getPosition(),
     dispose: () => engine.dispose(),
   };

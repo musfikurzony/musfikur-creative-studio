@@ -7,7 +7,7 @@ Each phase is a tested release. The next one starts only after the current one p
 | **1. Foundation** | App, projects, workspaces | **Done** |
 | **2. Media library** | Import files into this device, project backups | **Done** |
 | **3. Audio playback** | Hear and see sound | **Done** |
-| 4. Audio editing | Cut, trim, fade, undo | Every edit can be undone, and the original file is unchanged |
+| **4. Audio editing** | Cut, trim, fade, undo | **Done** |
 | 5. Multitrack audio | Mix several tracks | Mute, solo, volume and pan are audible and saved |
 | 6. Effects and recording | Shape and capture sound | Effects preview live, and a microphone recording lands on the timeline |
 | 7. Audio export | Save the mix | An exported WAV matches the timeline's length and content |

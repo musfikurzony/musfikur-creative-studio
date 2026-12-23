@@ -29,10 +29,12 @@ interface NumberFieldProps {
   value: number;
   validate(value: number): string | undefined;
   onCommit(value: number): void;
+  /** Shows a decimal point on phone keyboards. */
+  decimal?: boolean;
 }
 
 /** Commits when the user leaves the field or presses Enter, not on every keystroke. */
-export function NumberField({ label, value, validate, onCommit }: NumberFieldProps) {
+export function NumberField({ label, value, validate, onCommit, decimal }: NumberFieldProps) {
   const [draft, setDraft] = useState<string>();
   const [error, setError] = useState<string>();
 
@@ -53,7 +55,7 @@ export function NumberField({ label, value, validate, onCommit }: NumberFieldPro
         <input
           {...props}
           className="field tabular-nums"
-          inputMode="numeric"
+          inputMode={decimal ? 'decimal' : 'numeric'}
           value={draft ?? String(value)}
           onChange={(event) => {
             setDraft(event.target.value);

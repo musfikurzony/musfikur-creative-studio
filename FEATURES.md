@@ -44,21 +44,34 @@ Status: **Done** means built and tested. **Planned** means not built.
 | Zoom | Buttons, `Ctrl` + mouse wheel, and Fit |
 | Playback keys | `Space`, `Home`, `End`, arrows (`Shift` for 5 seconds), `+`, `-`, `Delete` |
 
+## Done (Phase 4)
+
+| Feature | Notes |
+|---|---|
+| Undo and redo | Every timeline edit, up to 200 steps, until the project is closed or reloaded |
+| Move and trim | By dragging. Edges snap to other clips and the playhead. Exact start times in the Clip panel |
+| Split and join | A split cannot be heard. Join works on touching pieces of the same recording |
+| Time selection | Drag across a waveform, or set both ends at the playhead |
+| Cut, copy, paste, duplicate, delete | On a clip or a selection. Pasting and deleting move what follows. Works between projects |
+| Silence, keep selection | Silence keeps the time empty |
+| Fade in and out | By dragging, with a button, or as exact seconds |
+| Crossfade | Overlap two clips, or use the button |
+| Reverse | A clip or a selection |
+| Editing keys and guide | `S`, `Ctrl` + `Z`/`Y`/`X`/`C`/`V`/`D`/`A`, `Delete`, `[`, `]`, `Esc`. The **?** button explains everything |
+| Replace a missing file | Keeps all edits |
+
 ## Pending (part of the interface, not built yet)
 
 | Feature | Phase |
 |---|---|
-| Undo and redo | 4 |
-| Keyboard shortcuts for editing | 4 |
-| Beginner onboarding tour | 4 |
-| Replace a missing file with a new copy | 4 |
+| Snap to a time grid | 5 |
+| Joining different recordings into one clip | 7, needs audio export |
 | HEIC photos, album art from audio files | Not scheduled |
 
 ## Planned
 
 | Area | Phase |
 |---|---|
-| Audio editing | 4 |
 | Multitrack audio | 5 |
 | Audio effects, recording, analysis | 6 |
 | Audio export | 7 |

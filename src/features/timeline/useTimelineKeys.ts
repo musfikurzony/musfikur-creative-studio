@@ -1,31 +1,47 @@
 import { useEffect } from 'react';
+import type { Project } from '@/core/project/schema';
 import { MICROS_PER_SECOND, type Micros } from '@/core/time/micros';
+import { useEditorStore } from '@/stores/editorStore';
 import { usePlaybackStore } from '@/stores/playbackStore';
+import { runCommand } from './editCommands';
 
 interface Options {
-  enabled: boolean;
+  project: Project;
   duration: Micros;
   seek(position: number): void;
-  removeSelected: (() => void) | undefined;
+  setEdge(edge: 'start' | 'end'): void;
   zoomIn(): void;
   zoomOut(): void;
 }
 
-/** Things that use these keys themselves. */
-const TYPING = 'input, select, textarea, [contenteditable], [role=dialog], [role=alertdialog], [role=menu]';
-const PRESSABLE = 'button:not([data-clip-id]), a, summary, audio, video';
+/** Things that use the keys themselves. */
+const TYPING = 'input:not([type=checkbox]), select, textarea, [contenteditable], [role=dialog], [role=alertdialog], [role=menu]';
+const PRESSABLE = 'button:not([data-clip-button]), a, summary, audio, video, input';
 
-export function useTimelineKeys({ enabled, duration, seek, removeSelected, zoomIn, zoomOut }: Options) {
+export const isTyping = (event: KeyboardEvent): boolean => event.target instanceof Element && event.target.closest(TYPING) !== null;
+
+export function useTimelineKeys({ project, duration, seek, setEdge, zoomIn, zoomOut }: Options) {
   useEffect(() => {
-    if (!enabled) return;
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.ctrlKey || event.metaKey || event.altKey || event.defaultPrevented) return;
+      if (event.altKey || event.defaultPrevented || isTyping(event)) return;
       const target = event.target instanceof Element ? event.target : document.body;
-      if (target.closest(TYPING)) return;
+      // Resizing a panel with the arrow keys must not move the playhead as well.
+      if (target.closest('[role=separator]')) return;
       const step = (event.shiftKey ? 5 : 1) * MICROS_PER_SECOND;
       const { toggle, getPosition } = usePlaybackStore.getState();
-      const actions: Partial<Record<string, () => void>> = {
-        ' ': target.closest(PRESSABLE) || event.repeat ? undefined : toggle,
+      const { selectRange, selectClip } = useEditorStore.getState();
+      const command = (id: Parameters<typeof runCommand>[0]) => () => void runCommand(id, project);
+      const hasText = !(window.getSelection()?.isCollapsed ?? true);
+
+      const withControl: Partial<Record<string, () => void>> = {
+        x: command('cut'),
+        c: hasText ? undefined : command('copy'),
+        v: command('paste'),
+        d: command('duplicate'),
+        a: () => selectRange(duration > 0 ? { start: 0 as Micros, end: duration } : undefined),
+      };
+      const plain: Partial<Record<string, () => void>> = {
+        ' ': target.closest(PRESSABLE) ? undefined : toggle,
         Home: () => seek(0),
         End: () => seek(duration),
         ArrowLeft: () => seek(getPosition() - step),
@@ -33,17 +49,22 @@ export function useTimelineKeys({ enabled, duration, seek, removeSelected, zoomI
         '+': zoomIn,
         '=': zoomIn,
         '-': zoomOut,
-        Delete: event.repeat ? undefined : removeSelected,
-        Backspace: event.repeat ? undefined : removeSelected,
+        s: command('split'),
+        Delete: command('delete'),
+        Backspace: command('delete'),
+        '[': () => setEdge('start'),
+        ']': () => setEdge('end'),
+        Escape: () => selectClip(undefined),
       };
-      // Resizing a panel with the arrow keys must not move the playhead as well.
-      if (target.closest('[role=separator]')) return;
-      const action = actions[event.key];
+      const control = event.ctrlKey || event.metaKey;
+      const key = event.key.length === 1 ? event.key.toLowerCase() : event.key;
+      const mayRepeat = ['ArrowLeft', 'ArrowRight', '+', '=', '-'].includes(key);
+      const action = control ? withControl[key] : duration > 0 ? plain[key] : undefined;
       if (!action) return;
       event.preventDefault();
-      action();
+      if (!event.repeat || mayRepeat) action();
     };
     document.addEventListener('keydown', onKeyDown);
     return () => document.removeEventListener('keydown', onKeyDown);
-  }, [enabled, duration, seek, removeSelected, zoomIn, zoomOut]);
+  }, [project, duration, seek, setEdge, zoomIn, zoomOut]);
 }

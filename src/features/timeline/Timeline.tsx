@@ -1,29 +1,32 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent, type ReactNode } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type MouseEvent, type PointerEvent, type ReactNode } from 'react';
 import type { Project } from '@/core/project/schema';
 import { rulerTicks } from '@/core/timeline/ruler';
 import { timelineDuration } from '@/core/timeline/timeline';
 import { formatTimecode } from '@/core/time/format';
 import { micros, microsToSeconds, secondsToMicros, type Micros } from '@/core/time/micros';
-import { errorMessage } from '@/stores/errorMessage';
-import { notify } from '@/stores/notificationStore';
+import { useEditorStore } from '@/stores/editorStore';
 import { usePlaybackStore } from '@/stores/playbackStore';
-import { useProjectStore } from '@/stores/projectStore';
 import { useWaveformStore } from '@/stores/waveformStore';
-import { AudioClip } from './AudioClip';
+import { audibleClipsOf } from './audible';
+import { TrackRow } from './TrackRow';
 import { TransportBar } from './TransportBar';
+import { useClipGestures } from './useClipGestures';
 import { useTimelineKeys } from './useTimelineKeys';
 import { useTimelineView } from './useTimelineView';
-
-const CLIP_HEIGHT = 132;
 
 /** The project's timeline with its playback controls. `empty` is shown while there are no clips. */
 export function Timeline({ project, empty }: { project: Project; empty: ReactNode }) {
   const { clips, tracks, assets, id: projectId } = project;
   const duration = timelineDuration(project);
-  const view = useTimelineView(microsToSeconds(duration));
+  const [draftDuration, setDraftDuration] = useState(duration);
+  const view = useTimelineView(microsToSeconds(duration), microsToSeconds(micros(Math.max(duration, draftDuration))));
   const { viewport, zoom, width, scrollLeft } = view;
-  const [selectedId, setSelectedId] = useState<string>();
-  const selected = clips.find((clip) => clip.id === selectedId);
+  const { draft, handlers, wasDragged } = useClipGestures({ project, zoom, viewport, onDragStart: view.holdZoom });
+  const shown = audibleClipsOf(draft ?? project);
+  const shownDuration = draft ? timelineDuration(draft) : duration;
+  if (shownDuration !== draftDuration) setDraftDuration(shownDuration);
+  const selectedId = useEditorStore((state) => state.clipId);
+  const jumps = usePlaybackStore((state) => state.jumps);
   const status = usePlaybackStore((state) => state.status);
   const clock = useRef<HTMLSpanElement>(null);
   const playhead = useRef<HTMLDivElement>(null);
@@ -31,11 +34,12 @@ export function Timeline({ project, empty }: { project: Project; empty: ReactNod
   /** While dragging the playhead, it follows the pointer and not the sound. */
   const scrub = useRef<Micros>(undefined);
 
-  useEffect(() => usePlaybackStore.getState().setClips(clips), [clips]);
+  useEffect(() => usePlaybackStore.getState().setClips(audibleClipsOf({ clips, tracks })), [clips, tracks]);
   useEffect(
     () => () => {
       usePlaybackStore.getState().dispose();
       useWaveformStore.getState().clear();
+      useEditorStore.getState().selectClip(undefined);
     },
     [projectId],
   );
@@ -52,7 +56,8 @@ export function Timeline({ project, empty }: { project: Project; empty: ReactNod
     return x;
   }, [zoom]);
 
-  useLayoutEffect(() => void paint());
+  // Whenever the position may have changed without playing: a jump, an edit, or reaching the end.
+  useLayoutEffect(() => void paint(), [paint, jumps, clips, status]);
 
   useEffect(() => {
     if (status !== 'playing') return;
@@ -80,17 +85,42 @@ export function Timeline({ project, empty }: { project: Project; empty: ReactNod
     [duration, paint, viewport],
   );
 
-  const removeSelected = selected
-    ? () => {
-        setSelectedId(undefined);
-        useProjectStore
-          .getState()
-          .removeClip(projectId, selected.id)
-          .catch((error: unknown) => notify({ tone: 'error', title: 'The clip wasn’t removed', detail: errorMessage(error) }));
-      }
-    : undefined;
+  const setEdge = useCallback(
+    (edge: 'start' | 'end') => {
+      const position = usePlaybackStore.getState().getPosition();
+      const { range, selectRange } = useEditorStore.getState();
+      const start = edge === 'start' ? position : (range?.start ?? 0);
+      const end = edge === 'end' ? position : (range?.end ?? duration);
+      // Past the other edge, the selection runs on to the end or start of the project.
+      const next = start < end ? { start, end } : edge === 'start' ? { start, end: duration } : { start: 0, end };
+      if (next.start < next.end) selectRange({ start: micros(next.start), end: micros(next.end) });
+    },
+    [duration],
+  );
 
-  useTimelineKeys({ enabled: duration > 0, duration, seek, removeSelected, zoomIn: view.zoomIn, zoomOut: view.zoomOut });
+  useTimelineKeys({ project, duration, seek, setEdge, zoomIn: view.zoomIn, zoomOut: view.zoomOut });
+
+  // Bring a newly added or pasted clip into view.
+  useEffect(() => {
+    const clip = clips.find((c) => c.id === selectedId);
+    if (!clip || !viewport) return;
+    const left = microsToSeconds(clip.start) * zoom;
+    const right = left + microsToSeconds(clip.duration) * zoom;
+    if (right <= viewport.scrollLeft || left >= viewport.scrollLeft + viewport.clientWidth) viewport.scrollTo({ left: left - 40 });
+    // Only when the selection changes. Scrolling away from a selected clip is fine.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selectedId]);
+
+  const onLaneClick = (event: MouseEvent<HTMLElement>) => {
+    if (wasDragged.current) {
+      wasDragged.current = false;
+      return;
+    }
+    const clip = (event.target as HTMLElement).closest<HTMLElement>('[data-clip-id]');
+    useEditorStore.getState().selectClip(clip?.dataset['clipId']);
+    // Pressing Enter on a clip selects it too, but has no position to go to.
+    if (event.detail > 0) seek(secondsToMicros((event.clientX - event.currentTarget.getBoundingClientRect().left) / zoom));
+  };
 
   const timeAt = (event: PointerEvent) => {
     const x = event.clientX - (viewport?.getBoundingClientRect().left ?? 0) + (viewport?.scrollLeft ?? 0);
@@ -127,7 +157,7 @@ export function Timeline({ project, empty }: { project: Project; empty: ReactNod
 
   return (
     <section aria-label="Timeline" className="flex h-full flex-col bg-surface">
-      <TransportBar duration={duration} clockRef={clock} onStart={() => seek(0)} onRemove={removeSelected} view={view} />
+      <TransportBar project={project} duration={duration} clockRef={clock} onStart={() => seek(0)} onSetEdge={setEdge} view={view} />
       {clips.length === 0 ? (
         <div className="grid flex-1 place-items-center overflow-y-auto">{empty}</div>
       ) : (
@@ -160,37 +190,15 @@ export function Timeline({ project, empty }: { project: Project; empty: ReactNod
               ))}
             </div>
             {tracks.map((track) => (
-              <div key={track.id} className="border-b border-line pt-3 pb-3">
-                <h3 className="sticky left-0 inline-block px-2 pb-1.5 text-[12px] text-muted">{track.name}</h3>
-                <div
-                  className="relative"
-                  style={{ height: CLIP_HEIGHT }}
-                  onClick={(event) => {
-                    const clip = (event.target as HTMLElement).closest<HTMLElement>('[data-clip-id]');
-                    setSelectedId(clip?.dataset['clipId']);
-                    // Pressing Enter on a clip selects it too, but has no position to go to.
-                    if (event.detail > 0) {
-                      const x = event.clientX - event.currentTarget.getBoundingClientRect().left;
-                      seek(secondsToMicros(x / zoom));
-                    }
-                  }}
-                >
-                  {clips
-                    .filter((clip) => clip.trackId === track.id)
-                    .map((clip) => (
-                      <AudioClip
-                        key={clip.id}
-                        clip={clip}
-                        name={assetNames.get(clip.assetId ?? '') ?? 'Missing file'}
-                        zoom={zoom}
-                        visibleFrom={visibleFrom}
-                        visibleTo={visibleTo}
-                        height={CLIP_HEIGHT}
-                        selected={clip.id === selectedId}
-                      />
-                    ))}
-                </div>
-              </div>
+              <TrackRow
+                key={track.id}
+                track={track}
+                clips={shown.filter((clip) => clip.trackId === track.id)}
+                names={assetNames}
+                view={{ zoom, from: visibleFrom, to: visibleTo }}
+                onClick={onLaneClick}
+                handlers={handlers}
+              />
             ))}
             <div
               ref={playhead}

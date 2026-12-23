@@ -1,3 +1,4 @@
+import { EditError } from './EditError';
 import type { MediaItem } from '../media/schema';
 import type { Project } from './schema';
 
@@ -19,10 +20,31 @@ export function addAssets(project: Project, items: readonly MediaItem[]): Projec
   return added.length ? { ...project, assets: [...project.assets, ...added] } : project;
 }
 
+/** Uses another file in place of a missing one, keeping every edit. */
+export function replaceAsset(project: Project, assetId: string, item: MediaItem): Project {
+  const old = project.assets.find((asset) => asset.id === assetId);
+  if (!old) throw new EditError('This file is no longer part of the project.');
+  if (old.kind !== item.kind) throw new EditError(`Choose ${old.kind === 'image' ? 'an image' : `${old.kind === 'audio' ? 'an' : 'a'} ${old.kind} file`} to replace this one.`);
+  const needed = project.clips.reduce(
+    (end, clip) => (clip.assetId === assetId ? Math.max(end, clip.sourceStart + clip.duration) : end),
+    0,
+  );
+  // Different encoders round lengths a little differently.
+  if (item.duration !== null && needed > item.duration + 100_000) {
+    throw new EditError('This file is too short. The timeline uses a later part of the original.');
+  }
+  const assets = project.assets.filter((asset) => asset.id !== item.id);
+  return {
+    ...project,
+    assets: assets.map((asset) => (asset.id === assetId ? toAsset(item) : asset)),
+    clips: project.clips.map((clip) => (clip.assetId === assetId ? { ...clip, assetId: item.id } : clip)),
+  };
+}
+
 /** Refuses when clips still need the file, so the timeline can never point at nothing. */
 export function removeAsset(project: Project, assetId: string): Project {
   if (project.clips.some((clip) => clip.assetId === assetId)) {
-    throw new Error('This file is used on the timeline. Remove its clips first.');
+    throw new EditError('This file is used on the timeline. Remove its clips first.');
   }
   return { ...project, assets: project.assets.filter((asset) => asset.id !== assetId) };
 }

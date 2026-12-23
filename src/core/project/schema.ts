@@ -5,7 +5,7 @@ import type { Micros } from '../time/micros';
 z.config({ jitless: true });
 
 /**
- * The shared project format, version 1. This file is the single source of truth:
+ * The shared project format, version 2. This file is the single source of truth:
  * TypeScript types are derived from it and stored data is checked against it.
  *
  * Changing the shape of a saved project means raising CURRENT_SCHEMA_VERSION and
@@ -13,7 +13,7 @@ z.config({ jitless: true });
  *
  * Projects only reference media. The files themselves are stored separately and never modified.
  */
-export const CURRENT_SCHEMA_VERSION = 1;
+export const CURRENT_SCHEMA_VERSION = 2;
 
 export const MIN_CANVAS = 16;
 export const MAX_CANVAS = 7680;
@@ -64,6 +64,10 @@ const clipSchema = z.object({
   duration: positiveTime,
   /** Where in the source media the clip begins. Trimming changes this, never the file. */
   sourceStart: positiveTime,
+  fadeIn: positiveTime,
+  fadeOut: positiveTime,
+  /** Plays the same part of the source backwards. */
+  reversed: z.boolean(),
 });
 
 const paramValue = z.union([z.number(), z.string(), z.boolean()]);

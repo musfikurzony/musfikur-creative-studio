@@ -9,6 +9,9 @@
  */
 const ZERO_CROSSINGS = 16;
 
+/** Input samples to feed before the first one wanted. Enough for converting from four times the output rate. */
+export const WARM_UP = 128;
+
 const gcd = (a: number, b: number): number => (b === 0 ? a : gcd(b, a % b));
 
 export class StreamResampler {
@@ -20,7 +23,11 @@ export class StreamResampler {
   /** Position of the next output sample, in units of 1/phases input samples from the start of `pending`. */
   private position: number;
 
-  constructor(from: number, to: number, channels: number) {
+  /**
+   * The first output sample lies `skip` input samples after the first one fed in, which need not be a whole
+   * number. What comes before it only warms up the filter: feed at least WARM_UP samples to start mid-sound.
+   */
+  constructor(from: number, to: number, channels: number, skip = 0) {
     const divisor = gcd(from, to);
     this.step = from / divisor;
     this.phases = to / divisor;
@@ -31,7 +38,8 @@ export class StreamResampler {
     // Silence before the first sample, so the filter has something to reach back into.
     const lead = Math.max(0, this.halfWidth - 1);
     this.pending = Array.from({ length: channels }, () => new Float32Array(lead));
-    this.position = lead * this.phases;
+    // The tiny offset keeps a value on the edge between two phases from rounding differently each time.
+    this.position = lead * this.phases + Math.max(0, Math.round(skip * this.phases - 1e-4));
   }
 
   /** Feeds a block in and returns whatever output is ready. */
@@ -75,7 +83,7 @@ export class StreamResampler {
     });
 
     this.position += count * step;
-    const used = Math.max(0, Math.floor(this.position / phases) - lead);
+    const used = Math.min(length, Math.max(0, Math.floor(this.position / phases) - lead));
     if (used > 0) {
       this.pending = this.pending.map((input) => input.slice(used));
       this.position -= used * phases;

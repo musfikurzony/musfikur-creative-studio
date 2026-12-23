@@ -1,0 +1,65 @@
+import { CircleHelp } from 'lucide-react';
+import { useRef, useState } from 'react';
+import { buttonClass } from '@/components/ui/buttonStyles';
+import { Modal } from '@/components/ui/Modal';
+import { Tip } from '@/components/ui/Tip';
+
+const STEPS = [
+  ['Move', 'Drag the bar with the clip’s name. Edges snap to each other and to the playhead.'],
+  ['Trim', 'Drag the left or right edge of a clip. Drag it back to bring the sound back.'],
+  ['Select a part', 'Drag across the waveform. On a touch screen, use the [ and ] buttons to start and end at the playhead.'],
+  ['Remove a part', 'Select it, then press Delete. What follows moves up. Use Silence to keep the time empty.'],
+  ['Fade', 'Drag the round dots at the top corners of a clip.'],
+  ['Crossfade', 'Drag one clip over the end of another. The part they share blends.'],
+] as const;
+
+const KEYS = [
+  ['Space', 'Play or pause'],
+  ['S', 'Split at the playhead'],
+  ['Ctrl+Z, Ctrl+Y', 'Undo, redo'],
+  ['Ctrl+X, C, V', 'Cut, copy, paste'],
+  ['Ctrl+D', 'Duplicate'],
+  ['Delete', 'Delete and close the gap'],
+  ['Ctrl+A, Esc', 'Select everything, nothing'],
+  ['[ and ]', 'Start or end the selection at the playhead'],
+  ['← and →', 'Move 1 second, 5 with Shift'],
+  ['Home, End', 'Go to the start or end'],
+  ['+ and −', 'Zoom'],
+] as const;
+
+export function EditingGuide() {
+  const [open, setOpen] = useState(false);
+  const button = useRef<HTMLButtonElement>(null);
+  return (
+    <>
+      <Tip label="How to edit, and all shortcuts">
+        <button ref={button} type="button" aria-label="Editing guide" className={buttonClass('ghost', 'icon')} onClick={() => setOpen(true)}>
+          <CircleHelp size={16} aria-hidden="true" />
+        </button>
+      </Tip>
+      <Modal wide open={open} onOpenChange={setOpen} title="Editing guide" returnFocus={button}>
+        <p className="text-muted">Your original files are never changed, and every edit can be undone until you close or reload the project.</p>
+        <dl className="mt-4 grid gap-3">
+          {STEPS.map(([name, text]) => (
+            <div key={name} className="grid gap-x-4 sm:grid-cols-[120px_1fr]">
+              <dt className="font-medium">{name}</dt>
+              <dd className="text-muted">{text}</dd>
+            </div>
+          ))}
+        </dl>
+        <h3 className="mt-6 mb-2 font-semibold">Keyboard</h3>
+        <dl className="grid gap-1.5">
+          {KEYS.map(([key, text]) => (
+            <div key={key} className="grid grid-cols-[130px_1fr] gap-x-4">
+              <dt className="tabular-nums">{key}</dt>
+              <dd className="text-muted">{text}</dd>
+            </div>
+          ))}
+        </dl>
+        <button type="button" className={buttonClass('primary', 'md', 'mt-6')} onClick={() => setOpen(false)}>
+          Close
+        </button>
+      </Modal>
+    </>
+  );
+}

@@ -1,8 +1,11 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { clampZoom, END_SPACE, fitZoom, scrollForZoom, ZOOM_STEP } from './zoom';
 
-/** Zoom and scroll position of the timeline, and which part of it is visible. */
-export function useTimelineView(durationSeconds: number) {
+/**
+ * Zoom and scroll position of the timeline, and which part of it is visible.
+ * `shownSeconds` differs from the project's duration while a clip is dragged past the end.
+ */
+export function useTimelineView(durationSeconds: number, shownSeconds: number) {
   const [viewport, setViewport] = useState<HTMLDivElement | null>(null);
   const [width, setWidth] = useState(0);
   const [scrollLeft, setScrollLeft] = useState(0);
@@ -11,8 +14,8 @@ export function useTimelineView(durationSeconds: number) {
   const pendingScroll = useRef<number>(undefined);
 
   const fit = fitZoom(durationSeconds, width);
-  const zoom = chosenZoom === undefined ? fit : clampZoom(chosenZoom, fit);
-  const contentWidth = Math.max(width, durationSeconds * zoom + END_SPACE);
+  const zoom = chosenZoom ?? fit;
+  const contentWidth = Math.max(width, shownSeconds * zoom + END_SPACE);
 
   useEffect(() => {
     if (!viewport) return;
@@ -60,6 +63,8 @@ export function useTimelineView(durationSeconds: number) {
     zoomTo,
     zoomIn: () => zoomTo(zoom * ZOOM_STEP),
     zoomOut: () => zoomTo(zoom / ZOOM_STEP),
+    /** Stops following the project's length, so the timeline holds still while clips are dragged. */
+    holdZoom: () => setChosenZoom(zoom),
     zoomToFit: () => setChosenZoom(undefined),
   };
 }

@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.4.0 (2026-12-23), Phase 4: audio editing
+
+- Move, trim, split, join, cut, copy, paste, duplicate, delete, silence, reverse and fade clips
+- Select part of a sound, and crossfade by overlapping two clips
+- Undo and redo, editing shortcuts, a Clip panel and an editing guide
+- Replace a missing file without losing edits
+- Changed: deleting a clip now moves the following clips up. Use Silence to keep the gap
+- Fixed: removing a file that is used on the timeline showed the wrong reason
+- Project format version 2. Older projects are converted when opened
+
 ## 0.3.0 (2026-12-23), Phase 3: audio playback and waveforms
 
 - Audio Studio has a timeline: add audio files, play, pause, jump, scrub and zoom

@@ -9,7 +9,7 @@ src/
     project/       Schema, migrations, presets, create and duplicate
     media/         File recognition and media details
     audio/         Waveforms and sample rate conversion
-    timeline/      Clips and the time ruler
+    timeline/      Clips, editing commands, undo history, fades, the time ruler
     capabilities/  Browser feature detection
   services/      Talks to the outside world
     storage/       The database, and one repository each for projects and media
@@ -69,6 +69,22 @@ one always creates a new project and never replaces anything.
 **The audio clock is the only clock.** The playhead asks the engine where the sound is, allowing for the delay of the speakers.
 Video must follow the same clock from Phase 8. The playhead is drawn directly, not through React, because it moves on every frame.
 
+**Editing commands are plain functions.** `core/timeline/edit.ts` takes a project and returns a changed copy, or throws an
+`EditError` whose message is shown to the user. Buttons, keys and dragging all use the same commands. While dragging, the command
+runs on every movement to draw a draft, and once more on the saved project when released. A test runs thousands of random edits
+and checks the rules in `lane.ts` after each one.
+
+**An overlap is a crossfade.** Neighbouring clips may overlap, and the shared part fades. Nothing else is stored, so moving clips
+apart removes the crossfade. At most two clips overlap at a time, and no clip lies inside another.
+
+**Undo stores the timeline before and after each edit.** This is simpler and safer than writing an opposite for every command, and
+clip data is small. The name, settings and media list are left alone. If another tab changed the timeline, undo stops and shows
+the new state, so it never overwrites work it does not know about.
+
+**Splitting cannot be heard.** Clip edges become whole output samples from their own times, and `ClipStream` starts reading early
+and passes the exact fractional position to the resampler. Reversed sound is decoded forwards in one-second pieces and turned
+around.
+
 **Sound is streamed, not loaded.** `ClipStream` decodes quarter-second blocks, and `PlaybackEngine` schedules them three seconds
 ahead on exact sample positions. An hour of audio therefore needs no more memory than a minute. Three seconds covers
 background tabs, where timers run only once a second.
@@ -98,7 +114,6 @@ Pages' default caching (checked on each visit). **A new top-level address must b
 
 | Specification | Now | Reason |
 |---|---|---|
-| Undo and redo in the top bar | Not shown | Nothing to undo until Phase 4. No dead buttons |
 | FFmpeg.wasm | Not installed | Added in the phase that first uses them |
 | Workers, D1, R2 | Not set up | Optional cloud sync comes after local editing works |
 | TypeScript, latest | 6.0 | typescript-eslint does not support 7 yet |
