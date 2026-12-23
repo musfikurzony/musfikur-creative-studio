@@ -1,0 +1,137 @@
+import * as z from 'zod';
+import type { Micros } from '../time/micros';
+
+// The site's security policy forbids eval, which zod otherwise tries to use for speed.
+z.config({ jitless: true });
+
+/**
+ * The shared project format, version 1. This file is the single source of truth:
+ * TypeScript types are derived from it and stored data is checked against it.
+ *
+ * Changing the shape of a saved project means raising CURRENT_SCHEMA_VERSION and
+ * adding a step in migrations.ts, so that existing projects keep opening.
+ *
+ * Projects only reference media. The files themselves are stored separately and never modified.
+ */
+export const CURRENT_SCHEMA_VERSION = 1;
+
+export const MIN_CANVAS = 16;
+export const MAX_CANVAS = 7680;
+export const MAX_NAME_LENGTH = 80;
+
+const id = z.string().min(1);
+const time = z.int().transform((value) => value as Micros);
+const positiveTime = z.int().nonnegative().transform((value) => value as Micros);
+
+/** Even numbers only: common video codecs cannot encode odd dimensions. */
+const canvasSide = z.int().min(MIN_CANVAS).max(MAX_CANVAS).multipleOf(2);
+
+export const projectNameSchema = z
+  .string()
+  .transform((name) => name.replace(/\s+/g, ' ').trim())
+  .pipe(z.string().min(1).max(MAX_NAME_LENGTH));
+
+export const projectSettingsSchema = z.object({
+  canvas: z.object({ width: canvasSide, height: canvasSide }),
+  frameRate: z.object({ num: z.int().positive(), den: z.int().positive() }),
+  sampleRate: z.int().min(8_000).max(192_000),
+});
+
+const assetSchema = z.object({
+  id,
+  kind: z.enum(['audio', 'video', 'image']),
+  name: z.string(),
+  mimeType: z.string(),
+  sizeBytes: z.int().nonnegative(),
+  duration: positiveTime.nullable(),
+});
+
+const trackSchema = z.object({
+  id,
+  kind: z.enum(['audio', 'video', 'text']),
+  name: z.string(),
+  muted: z.boolean(),
+  solo: z.boolean(),
+  locked: z.boolean(),
+});
+
+const clipSchema = z.object({
+  id,
+  trackId: id,
+  /** Null for clips without a media file, such as text. */
+  assetId: id.nullable(),
+  start: positiveTime,
+  duration: positiveTime,
+  /** Where in the source media the clip begins. Trimming changes this, never the file. */
+  sourceStart: positiveTime,
+});
+
+const paramValue = z.union([z.number(), z.string(), z.boolean()]);
+
+const effectSchema = z.object({
+  id,
+  /** The clip or track the effect applies to. */
+  targetId: id,
+  type: z.string(),
+  enabled: z.boolean(),
+  params: z.record(z.string(), paramValue),
+});
+
+const transitionSchema = z.object({
+  id,
+  type: z.string(),
+  fromClipId: id,
+  toClipId: id,
+  duration: positiveTime,
+});
+
+const keyframeSchema = z.object({
+  id,
+  targetId: id,
+  property: z.string(),
+  time,
+  value: paramValue,
+  easing: z.enum(['linear', 'ease-in', 'ease-out', 'ease-in-out', 'hold']),
+});
+
+const markerSchema = z.object({ id, time: positiveTime, label: z.string() });
+
+const exportSettingsSchema = z.object({
+  container: z.enum(['mp4', 'webm']),
+  /** Null means "same as the project canvas". */
+  resolution: z.object({ width: canvasSide, height: canvasSide }).nullable(),
+});
+
+export const projectSchema = z.object({
+  schemaVersion: z.literal(CURRENT_SCHEMA_VERSION),
+  id,
+  name: projectNameSchema,
+  /** Goes up by one on every save. */
+  revision: z.int().nonnegative(),
+  createdAt: z.int(),
+  updatedAt: z.int(),
+  settings: projectSettingsSchema,
+  /** Array order is stacking order. */
+  tracks: z.array(trackSchema),
+  assets: z.array(assetSchema),
+  clips: z.array(clipSchema),
+  effects: z.array(effectSchema),
+  transitions: z.array(transitionSchema),
+  keyframes: z.array(keyframeSchema),
+  markers: z.array(markerSchema),
+  exportSettings: exportSettingsSchema,
+});
+
+export type Project = z.infer<typeof projectSchema>;
+export type ProjectSettings = z.infer<typeof projectSettingsSchema>;
+
+/** The part of a project that lists need. Keeps clip data out of the library screen. */
+export type ProjectSummary = Pick<Project, 'id' | 'name' | 'createdAt' | 'updatedAt' | 'settings'>;
+
+export const toSummary = ({ id, name, createdAt, updatedAt, settings }: Project): ProjectSummary => ({
+  id,
+  name,
+  createdAt,
+  updatedAt,
+  settings,
+});

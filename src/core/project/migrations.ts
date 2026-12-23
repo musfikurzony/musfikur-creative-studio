@@ -1,0 +1,51 @@
+import { CURRENT_SCHEMA_VERSION, projectSchema, type Project } from './schema';
+
+type RawProject = Record<string, unknown>;
+type Migration = (project: RawProject) => RawProject;
+
+/**
+ * migrations[n] turns a version n project into version n + 1.
+ * Steps are permanent: never edit one that has shipped, add the next one.
+ */
+const migrations: Record<number, Migration> = {};
+
+export type UnreadableReason = 'damaged' | 'too-new';
+
+export class UnreadableProjectError extends Error {
+  readonly reason: UnreadableReason;
+
+  constructor(reason: UnreadableReason, options?: ErrorOptions) {
+    super(
+      reason === 'too-new'
+        ? 'This project was saved by a newer version of the app. Reload the page to update.'
+        : 'This project’s saved data is damaged and can’t be read.',
+      options,
+    );
+    this.name = 'UnreadableProjectError';
+    this.reason = reason;
+  }
+}
+
+/** Applies each step in turn, stamping the version so a step cannot forget to. */
+export function runMigrations(raw: RawProject, steps: Record<number, Migration>, target: number): RawProject {
+  let project = raw;
+  let version = project['schemaVersion'];
+  if (typeof version !== 'number' || !Number.isInteger(version)) throw new UnreadableProjectError('damaged');
+  if (version > target) throw new UnreadableProjectError('too-new');
+  while (version < target) {
+    const step = steps[version];
+    if (!step) throw new UnreadableProjectError('damaged');
+    version += 1;
+    project = { ...step(project), schemaVersion: version };
+  }
+  return project;
+}
+
+/** The only way stored or imported data becomes a Project. */
+export function parseProject(raw: unknown): Project {
+  if (typeof raw !== 'object' || raw === null) throw new UnreadableProjectError('damaged');
+  const migrated = runMigrations(raw as RawProject, migrations, CURRENT_SCHEMA_VERSION);
+  const result = projectSchema.safeParse(migrated);
+  if (!result.success) throw new UnreadableProjectError('damaged', { cause: result.error });
+  return result.data;
+}

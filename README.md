@@ -1,1 +1,81 @@
-# musfikur-creative-studio
+# Musfikur Creative Studio
+
+Create. Edit. Visualize.
+
+A browser-based audio and video editor, built one tested milestone at a time.
+**Current release: Phase 1, the foundation.** You can create and organize projects. Editing tools are not built yet.
+See [FEATURES.md](FEATURES.md) for what works today and [ROADMAP.md](ROADMAP.md) for what comes next.
+
+## Run it on your Windows computer
+
+1. Install **Node.js 24 LTS** from <https://nodejs.org> (22.22 or newer also works). Accept the default options.
+2. Open the `musfikur-creative-studio` folder in File Explorer.
+3. Click the address bar at the top of the window, type `cmd` and press Enter. A black window opens in the right folder.
+4. Run these commands one at a time:
+
+```bat
+npm install
+```
+
+```bat
+npm run dev
+```
+
+5. Open <http://localhost:5173> in Chrome or Edge.
+
+To stop the app, click the black window and press `Ctrl` + `C`. Next time you only need `npm run dev`.
+
+## Check that everything works
+
+| Command | What it does |
+|---|---|
+| `npm run check` | Code rules, unit tests and a production build |
+| `npx playwright install chromium` | Downloads the test browser. Needed once |
+| `npm run e2e` | Opens a real browser and tests the app on desktop and mobile sizes |
+| `npm run preview` | Runs the production build at <http://localhost:4173>. Run `npm run build` first |
+
+## Put it online (Cloudflare Pages)
+
+First time only, log in. A browser window opens and asks for permission:
+
+```bat
+npx wrangler login
+```
+
+Then, every time you want to publish:
+
+```bat
+npm run deploy
+```
+
+The address is <https://musfikur-creative-studio.pages.dev>. The project name is set in `wrangler.toml`.
+
+This project uses *Direct Upload*: publishing happens when you run the command. Cloudflare cannot switch a Direct Upload
+project to automatic GitHub publishing later. If you want that, create a new Pages project connected to GitHub, with
+build command `npm run build` and output folder `dist`.
+
+## Put it on GitHub
+
+1. Create an empty **private** repository at <https://github.com/new>. Do not add a README there.
+2. Run these in the project folder, using your own user name:
+
+```bat
+git remote add origin https://github.com/YOUR-USER-NAME/musfikur-creative-studio.git
+```
+
+```bat
+git push -u origin main
+```
+
+GitHub then runs all the checks on every push (`.github/workflows/ci.yml`).
+
+## Where your projects are kept
+
+In this browser, on this device (IndexedDB). Nothing is uploaded. Clearing the browser's site data deletes them, and
+they do not appear in other browsers. Project files and backups are planned; see the roadmap.
+
+## More documentation
+
+- [ARCHITECTURE.md](ARCHITECTURE.md): how the code is organized, and why
+- [CHANGELOG.md](CHANGELOG.md): what changed in each release
+- [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md): open-source licenses

@@ -1,0 +1,93 @@
+@import 'tailwindcss';
+@import '@fontsource-variable/archivo/wdth.css';
+
+@theme {
+  --font-sans: 'Archivo Variable', ui-sans-serif, system-ui, sans-serif;
+
+  --color-bg: #1a1b1d;
+  --color-surface: #222326;
+  --color-raised: #2b2d30;
+  --color-line: #37393d;
+  --color-line-strong: #6b6f76;
+  --color-ink: #ecedee;
+  --color-muted: #a8acb2;
+
+  /* One accent per kind of media. Timeline clips will use the same three. */
+  --color-audio: #7cc4a0;
+  --color-video: #7fb0e3;
+  --color-visual: #b19ae0;
+  --color-danger: #ee9a90;
+
+  --radius-sm: 3px;
+  --radius-md: 5px;
+  --radius-lg: 7px;
+}
+
+@layer base {
+  :root {
+    color-scheme: dark;
+  }
+  html,
+  body,
+  #root {
+    height: 100%;
+  }
+  body {
+    background: var(--color-bg);
+    color: var(--color-ink);
+    font-family: var(--font-sans);
+    font-size: 14px;
+    line-height: 1.5;
+    -webkit-font-smoothing: antialiased;
+  }
+  h1,
+  h2,
+  h3 {
+    text-wrap: balance;
+  }
+  button:not(:disabled),
+  select {
+    cursor: pointer;
+  }
+  :focus-visible {
+    outline: 2px solid var(--color-video);
+    outline-offset: 2px;
+  }
+  ::selection {
+    background: color-mix(in srgb, var(--color-video) 40%, transparent);
+  }
+}
+
+/* The wide cut of the typeface is kept for the product name and page titles. */
+@utility font-wide {
+  font-stretch: 118%;
+  font-weight: 620;
+  letter-spacing: -0.01em;
+}
+
+@utility field {
+  height: 36px;
+  width: 100%;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--color-line-strong);
+  background: var(--color-bg);
+  padding-inline: 10px;
+  color: var(--color-ink);
+  &[aria-invalid='true'] {
+    border-color: var(--color-danger);
+  }
+  /* iOS zooms the page when focusing text smaller than 16px. */
+  @media (pointer: coarse) {
+    font-size: 16px;
+    height: 42px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
