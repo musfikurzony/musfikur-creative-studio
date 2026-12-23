@@ -60,20 +60,29 @@ To run the browser tests against the live site:
 set E2E_BASE_URL=https://musfikur-creative-studio.pages.dev&& npx playwright test
 ```
 
-## Put it on GitHub
+## Get the code from GitHub
 
-1. Create an empty **private** repository at <https://github.com/new>. Do not add a README there.
-2. Run these in the project folder, using your own user name:
+Install Git from <https://git-scm.com>, open `cmd` in the folder where you keep your work, then run:
 
 ```bat
-git remote add origin https://github.com/YOUR-USER-NAME/musfikur-creative-studio.git
+git clone https://github.com/musfikurzony/musfikur-creative-studio.git
+```
+
+To send your own changes back, run these inside the project folder, one at a time:
+
+```bat
+git add -A
 ```
 
 ```bat
-git push -u origin main
+git commit -m "Describe what you changed"
 ```
 
-GitHub then runs all the checks on every push (`.github/workflows/ci.yml`).
+```bat
+git push
+```
+
+GitHub runs all the checks on every push (`.github/workflows/ci.yml`). Pushing does not publish the site; `npm run deploy` does.
 
 ## Where your projects are kept
 
