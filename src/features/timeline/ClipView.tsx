@@ -44,6 +44,8 @@ export function ClipView({ clip, media: { name, picture }, zoom, visibleFrom, vi
   const audible = hasSound(clip);
   const bodyHeight = height - TITLE_HEIGHT - 4;
   const pictureHeight = !picture ? 0 : audible ? Math.round(bodyHeight * 0.62) : bodyHeight;
+  const isText = clip.text !== null;
+  const marks = [...new Set(clip.keys.flatMap(({ property, time }) => (property !== 'gain' && time >= 0 && time < clip.duration ? [time] : [])))];
   const labelLeft = Math.max(0, visibleFrom - left);
 
   useEffect(() => {
@@ -60,7 +62,9 @@ export function ClipView({ clip, media: { name, picture }, zoom, visibleFrom, vi
         className={cx(
           'absolute inset-0 cursor-text rounded-md border -outline-offset-2',
           selected && 'border-ink',
-          picture
+          isText
+            ? selected ? 'bg-visual/25' : 'border-visual/50 bg-visual/12 group-hover:bg-visual/18'
+            : picture
             ? selected ? 'bg-video/25' : 'border-video/50 bg-video/12 group-hover:bg-video/18'
             : selected ? 'bg-audio/25' : 'border-audio/50 bg-audio/12 group-hover:bg-audio/18',
         )}
@@ -72,7 +76,7 @@ export function ClipView({ clip, media: { name, picture }, zoom, visibleFrom, vi
             data-grip={locked ? undefined : ('move' satisfies Grip)}
             className={cx(
               'absolute inset-x-0 top-0 overflow-hidden rounded-t-md select-none',
-              picture ? 'bg-video/20' : 'bg-audio/20',
+              isText ? 'bg-visual/20' : picture ? 'bg-video/20' : 'bg-audio/20',
               locked ? 'pointer-events-none' : 'cursor-grab touch-none active:cursor-grabbing',
             )}
             style={{ height: TITLE_HEIGHT }}
@@ -108,12 +112,15 @@ export function ClipView({ clip, media: { name, picture }, zoom, visibleFrom, vi
               </span>
             )}
           </span>}
+          {marks.map((time) => (
+            <span key={time} data-testid="keyframe" aria-hidden="true" className="pointer-events-none absolute bottom-1 size-2 -translate-x-1/2 rotate-45 border border-bg bg-ink" style={{ left: microsToSeconds(time) * zoom }} />
+          ))}
           {!locked && width >= MIN_WIDTH_FOR_HANDLES && (
             <>
               <TrimHandle grip="trim-start" selected={selected} />
               <TrimHandle grip="trim-end" selected={selected} />
-              <FadeHandle grip="fade-in" x={Math.min(width - 12, microsToSeconds(clip.fadeIn) * zoom)} selected={selected} />
-              <FadeHandle grip="fade-out" x={Math.max(0, width - 12 - microsToSeconds(clip.fadeOut) * zoom)} selected={selected} />
+              {audible && <FadeHandle grip="fade-in" x={Math.min(width - 12, microsToSeconds(clip.fadeIn) * zoom)} selected={selected} />}
+              {audible && <FadeHandle grip="fade-out" x={Math.max(0, width - 12 - microsToSeconds(clip.fadeOut) * zoom)} selected={selected} />}
             </>
           )}
         </>

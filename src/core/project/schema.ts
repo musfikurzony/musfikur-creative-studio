@@ -1,12 +1,16 @@
 import * as z from 'zod';
 import { EXPORT_FORMAT_IDS } from '../audio/exportFormats';
+import { lookSchema } from '../color/look';
+import { textSchema } from '../text/text';
 import type { Micros } from '../time/micros';
+import { EASINGS, KEY_PROPERTIES } from '../timeline/keys';
+import { ENTRANCE_IDS, TRANSITION_IDS } from '../timeline/motion';
 
 // The site's security policy forbids eval, which zod otherwise tries to use for speed.
 z.config({ jitless: true });
 
 /**
- * The shared project format, version 7. This file is the single source of truth:
+ * The shared project format, version 8. This file is the single source of truth:
  * TypeScript types are derived from it and stored data is checked against it.
  *
  * Changing the shape of a saved project means raising CURRENT_SCHEMA_VERSION and
@@ -14,7 +18,7 @@ z.config({ jitless: true });
  *
  * Projects only reference media. The files themselves are stored separately and never modified.
  */
-export const CURRENT_SCHEMA_VERSION = 7;
+export const CURRENT_SCHEMA_VERSION = 8;
 
 export const MIN_CANVAS = 16;
 export const MAX_CANVAS = 7680;
@@ -66,8 +70,8 @@ const cropped = z.number().min(0).max(1);
 
 /** How a picture is placed on the canvas. Audio clips have it too, unused, so that every clip has the same shape. */
 const placementSchema = z.object({
-  /** Whether the picture fits inside the canvas or fills it completely. */
-  fit: z.enum(['contain', 'cover']),
+  /** Whether the picture fits inside the canvas, fills it completely, or keeps its own size in pixels. */
+  fit: z.enum(['contain', 'cover', 'original']),
   /** How much is cut off each side, as a part of the picture's size. */
   crop: z.object({ left: cropped, top: cropped, right: cropped, bottom: cropped }),
   /** Distance of the middle from the middle of the canvas, as a part of the canvas size. */
@@ -83,6 +87,8 @@ const placementSchema = z.object({
   flipY: z.boolean(),
   opacity: z.number().min(0).max(1),
 });
+
+const entranceSchema = z.object({ type: z.enum(ENTRANCE_IDS), duration: positiveTime });
 
 const clipSchema = z.object({
   id,
@@ -110,6 +116,16 @@ const clipSchema = z.object({
   /** In semitones, on top of what the speed does. */
   pitch: z.number().min(-24).max(24),
   picture: placementSchema,
+  look: lookSchema,
+  /** For clips on a text track. */
+  text: textSchema.nullable(),
+  /** Values that change over time. They take the place of the fixed ones. In order of time. */
+  keys: z.array(z.object({ property: z.enum(KEY_PROPERTIES), time, value: z.number(), easing: z.enum(EASINGS) })),
+  /** How it replaces the clip before it, where the two overlap. */
+  transition: z.enum(TRANSITION_IDS),
+  /** How it appears and disappears where it does not overlap another clip. */
+  enter: entranceSchema,
+  leave: entranceSchema,
 });
 
 const paramValue = z.union([z.number(), z.string(), z.boolean()]);
@@ -123,22 +139,8 @@ const effectSchema = z.object({
   params: z.record(z.string(), paramValue),
 });
 
-const transitionSchema = z.object({
-  id,
-  type: z.string(),
-  fromClipId: id,
-  toClipId: id,
-  duration: positiveTime,
-});
-
-const keyframeSchema = z.object({
-  id,
-  targetId: id,
-  property: z.string(),
-  time,
-  value: paramValue,
-  easing: z.enum(['linear', 'ease-in', 'ease-out', 'ease-in-out', 'hold']),
-});
+/** A color look read from a .cube file. */
+const lutSchema = z.object({ id, name: z.string(), size: z.int().min(2).max(33), /** Three bytes for each color, as base64. */ data: z.string() });
 
 const markerSchema = z.object({ id, time: positiveTime, label: z.string() });
 
@@ -170,8 +172,7 @@ export const projectSchema = z.object({
   assets: z.array(assetSchema),
   clips: z.array(clipSchema),
   effects: z.array(effectSchema),
-  transitions: z.array(transitionSchema),
-  keyframes: z.array(keyframeSchema),
+  luts: z.array(lutSchema),
   markers: z.array(markerSchema),
   exportSettings: exportSettingsSchema,
 });

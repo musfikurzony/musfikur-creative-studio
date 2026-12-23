@@ -6,7 +6,7 @@ import { useEditorStore } from '@/stores/editorStore';
 import { ClipView, type ClipMedia } from './ClipView';
 
 /** With more than one track, clips are lower so that several fit on the screen. */
-const CLIP_HEIGHT = { alone: 136, shared: 92 };
+const CLIP_HEIGHT = { alone: 136, shared: 92, text: 44 };
 
 interface Props {
   track: Track;
@@ -29,10 +29,11 @@ export function TrackRow({ track, header, alone, active, dimmed, isDropTarget, c
   const range = useEditorStore((state) => state.range);
   const { zoom, from, to } = view;
   const mediaOf = (clip: Clip): ClipMedia => {
+    if (clip.text) return { name: clip.text.content.split('\n').find((line) => line.trim()) ?? 'Empty text', picture: undefined };
     const { name = 'Missing file', picture } = media.get(clip.assetId ?? '') ?? {};
     return { name, picture: track.kind === 'video' ? (picture ?? { isImage: clip.still, aspect: 16 / 9 }) : undefined };
   };
-  const height = alone ? CLIP_HEIGHT.alone : CLIP_HEIGHT.shared;
+  const height = track.kind === 'text' ? CLIP_HEIGHT.text : alone ? CLIP_HEIGHT.alone : CLIP_HEIGHT.shared;
   return (
     <div
       data-track-id={track.id}

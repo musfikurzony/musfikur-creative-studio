@@ -47,19 +47,6 @@ export const WORKSPACES: readonly Workspace[] = [
     summary: 'Cut footage, add titles and transitions, and grade color.',
     layout: 'editor',
     planned: [
-      {
-        title: 'Text, transitions and effects',
-        phase: 10,
-        items: [
-          'Titles and lower thirds',
-          'Subtitles',
-          'Fade, dissolve, wipe, slide and zoom',
-          'Color correction and LUTs',
-          'Blur and sharpen',
-          'Chroma key',
-          'Keyframe animation',
-        ],
-      },
       { title: 'Sound with picture', phase: 11, items: ['Background music', 'Voiceover', 'Volume automation', 'Audio ducking'] },
     ],
   },

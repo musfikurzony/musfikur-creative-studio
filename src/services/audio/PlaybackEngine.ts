@@ -21,6 +21,8 @@ export interface PlaybackEvents {
 const LOOKAHEAD_SECONDS = 3;
 const START_DELAY_SECONDS = 0.06;
 const FADE_SECONDS = 0.008;
+/** Properties of a clip that change what is seen and not what is heard. */
+const SEEN_ONLY = new Set(['picture', 'look', 'text', 'transition', 'enter', 'leave', 'keys']);
 
 interface Session {
   /** Time on the audio clock at which `from` is heard, always on a whole sample. */
@@ -97,7 +99,7 @@ export class PlaybackEngine {
     // Clips without sound count too: the picture may go on after the last sound.
     this.duration = micros(clips.reduce((end, clip) => Math.max(end, clipEnd(clip)), 0));
     // Saving anything gives new objects. Only a real difference is worth interrupting the sound for.
-    const sound = (list: readonly Clip[]) => JSON.stringify(list, (key, value: unknown) => (key === 'picture' ? undefined : value));
+    const sound = (list: readonly Clip[]) => JSON.stringify(list, (key, value: unknown) => (SEEN_ONLY.has(key) ? undefined : value));
     if (sound(heard) === sound(this.clips)) {
       if (!this.session) this.position = this.clamp(this.position);
       return;

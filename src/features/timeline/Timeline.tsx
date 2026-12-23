@@ -41,7 +41,7 @@ export function Timeline({ project, empty }: { project: Project; empty: ReactNod
   const [dropTarget, setDropTarget] = useState<string>();
   const lanes = shownTracks(project);
   const activeTrackId = useEditorStore((state) => findTrack(project, state.trackId)?.id);
-  const anySolo = lanes.some((track) => track.solo);
+  const anySolo = lanes.some((track) => track.kind !== 'text' && track.solo);
   const shown = audibleClipsOf(draft ?? project);
   const shownDuration = draft ? timelineDuration(draft) : duration;
   if (shownDuration !== draftDuration) setDraftDuration(shownDuration);
@@ -239,7 +239,7 @@ export function Timeline({ project, empty }: { project: Project; empty: ReactNod
                 track={track}
                 alone={lanes.length === 1}
                 active={track.id === activeTrackId}
-                dimmed={track.kind === 'video' ? track.hidden : track.muted || (anySolo && !track.solo)}
+                dimmed={track.kind !== 'audio' ? track.hidden : track.muted || (anySolo && !track.solo)}
                 isDropTarget={track.id === dropTarget}
                 header={
                   <TrackHeader

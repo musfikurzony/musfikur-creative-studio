@@ -2,7 +2,7 @@ import { EditError } from '../project/EditError';
 import type { Project } from '../project/schema';
 
 /** The part of a project that undo restores. The name, settings and media list are not edits to the timeline. */
-const TIMELINE_KEYS = ['tracks', 'clips', 'effects', 'transitions', 'keyframes', 'markers'] as const;
+const TIMELINE_KEYS = ['tracks', 'clips', 'effects', 'luts', 'markers'] as const;
 type Timeline = Pick<Project, (typeof TIMELINE_KEYS)[number]>;
 
 interface Entry {

@@ -1,19 +1,24 @@
 import type { Project } from '@/core/project/schema';
 import { frameToMicros, microsToFrame, micros } from '@/core/time/micros';
 import { layersAt, type Layer } from '@/core/timeline/picture';
+import type { Placement } from '@/core/timeline/placement';
 import { clipEnd, timelineDuration, type Clip } from '@/core/timeline/timeline';
 import { tracksOf } from '@/core/timeline/tracks';
 import { ClipFrames } from './ClipFrames';
-import { drawLayer } from './drawLayer';
-import type { PictureSource } from './openPicture';
+import { FramePainter } from './drawFrame';
+import { isFontReady, loadFont } from './fonts';
+import type { PictureFrame, PictureSource } from './openPicture';
+import { TextFrame } from './TextFrame';
 
-export type PreviewProject = Pick<Project, 'clips' | 'tracks' | 'settings'>;
+export type PreviewProject = Pick<Project, 'clips' | 'tracks' | 'settings' | 'luts'>;
 
 /** A picture under the playhead, with the size of its file. */
 export interface VisiblePicture {
   clipId: string;
   width: number;
   height: number;
+  /** With its movement worked out for this moment. */
+  placement: Placement;
 }
 
 export interface PreviewClock {
@@ -46,6 +51,9 @@ export class PreviewPlayer {
   private project: PreviewProject;
   private readonly sources = new Map<string, Promise<PictureSource>>();
   private readonly clips = new Map<string, ClipFrames>();
+  private readonly texts = new Map<string, { key: string; picture: TextFrame }>();
+  private readonly painter = new FramePainter();
+  private wasPlaying = false;
   private animation = 0;
   private lastFrame = -1;
   private painted = '';
@@ -85,6 +93,7 @@ export class PreviewPlayer {
       if (clip && clip.assetId === frames.assetId) frames.setClip(clip, project.settings.frameRate);
       else this.drop(id, frames);
     }
+    for (const id of this.texts.keys()) if (!byId.has(id)) this.texts.delete(id);
     const used = new Set(project.clips.map((clip) => clip.assetId));
     for (const [id, source] of this.sources) {
       if (used.has(id)) continue;
@@ -110,6 +119,7 @@ export class PreviewPlayer {
     for (const [id, frames] of this.clips) this.drop(id, frames);
     for (const source of this.sources.values()) source.then((s) => s.close()).catch(() => undefined);
     this.sources.clear();
+    this.painter.dispose();
   }
 
   private frameNow = (): number => {
@@ -123,6 +133,9 @@ export class PreviewPlayer {
     const { frameRate } = this.project.settings;
     const frame = this.frameNow();
     const playing = this.clock.isPlaying();
+    // The handles in the preview wait until playback has stopped.
+    if (this.wasPlaying && !playing) this.settled = false;
+    this.wasPlaying = playing;
     if (!playing && this.settled && this.painted !== '' && frame === this.lastFrame) return;
     const time = frameToMicros(frame, frameRate);
     // Rounding a frame to its start could step just before the clip that begins there.
@@ -132,6 +145,7 @@ export class PreviewPlayer {
 
     const needed = new Set(layers.map(({ clip }) => clip.id));
     for (const { clip } of layers) {
+      if (clip.text) continue;
       const frames = this.framesOf(clip);
       if (jumpedBack || !playing) frames.stop();
       if (playing) frames.play(frame);
@@ -146,7 +160,7 @@ export class PreviewPlayer {
       }
     }
     for (const [id, frames] of this.clips) if (!needed.has(id)) this.drop(id, frames);
-    this.paint(frame, layers);
+    this.paint(frame, layers, playing);
     this.report(layers);
   }
 
@@ -180,8 +194,13 @@ export class PreviewPlayer {
     this.clips.delete(id);
   }
 
-  private paint(frame: number, layers: readonly Layer[]) {
-    const pictures = layers.map(({ clip }) => {
+  private paint(frame: number, layers: readonly Layer[], playing: boolean) {
+    const pictures = layers.map((layer) => {
+      const { clip } = layer;
+      if (clip.text) {
+        const picture = this.textOf(layer);
+        return { found: picture && { picture: picture as PictureFrame | null, frame, exact: true }, failed: false };
+      }
       const frames = this.clips.get(clip.id);
       return { found: frames?.at(frame), failed: frames?.error !== undefined };
     });
@@ -198,11 +217,13 @@ export class PreviewPlayer {
     } else this.waitingSince = undefined;
 
     const exact = pictures.every(({ found, failed }) => failed || found?.exact);
-    const visible = layers.flatMap(({ clip }, index) => {
+    const painted = layers.flatMap((layer, index) => {
       const picture = pictures[index]?.found?.picture;
-      return picture ? [{ clipId: clip.id, width: picture.width, height: picture.height }] : [];
+      return picture ? [{ layer, picture }] : [];
     });
-    if (JSON.stringify(visible) !== this.visible) {
+    const visible = painted.map(({ layer, picture: { width, height } }) => ({ clipId: layer.clip.id, width, height, placement: layer.picture }));
+    // Nobody needs this sixty times a second.
+    if (!playing && JSON.stringify(visible) !== this.visible) {
       this.visible = JSON.stringify(visible);
       this.onVisible(visible);
     }
@@ -213,20 +234,27 @@ export class PreviewPlayer {
     this.painted = key;
     const context = this.canvas.getContext('2d', { alpha: false });
     if (!context) return;
-    const { canvas } = this.project.settings;
-    context.setTransform(1, 0, 0, 1, 0, 0);
-    context.globalAlpha = 1;
-    context.fillStyle = '#000';
-    context.fillRect(0, 0, this.canvas.width, this.canvas.height);
-    context.setTransform(this.canvas.width / canvas.width, 0, 0, this.canvas.height / canvas.height, 0, 0);
-    context.imageSmoothingQuality = 'high';
-    for (const [index, layer] of layers.entries()) {
-      const picture = pictures[index]?.found?.picture;
-      if (picture) drawLayer(context, canvas, layer, picture);
-    }
+    this.painter.draw(context, this.project, painted);
     // For tests, and to see at a glance whether the picture has settled.
     this.canvas.dataset['frame'] = String(frame);
     this.canvas.dataset['settled'] = String(exact);
+  }
+
+  /** Undefined while its typeface is being loaded. */
+  private textOf({ clip, written }: Layer): TextFrame | undefined {
+    const { text } = clip;
+    if (!text) return undefined;
+    if (!isFontReady(text.font, text.bold)) {
+      void loadFont(text.font, text.bold);
+      return undefined;
+    }
+    const { canvas } = this.project.settings;
+    const key = JSON.stringify([text, canvas, written]);
+    const known = this.texts.get(clip.id);
+    if (known?.key === key) return known.picture;
+    const picture = new TextFrame(text, canvas, written);
+    this.texts.set(clip.id, { key, picture });
+    return picture;
   }
 
   private report(layers: readonly Layer[]) {

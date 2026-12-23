@@ -20,7 +20,7 @@ const items = [
 const base = addAssets(createProject('Demo', defaultSettings()), items);
 const film = edit.appendPicture(base, 'film').project;
 const only = (project: Project) => project.clips[0] as Clip;
-const seen = (project: Project, seconds: number) => layersAt(project, seconds * S).map(({ clip, opacity }) => [clip.assetId, Math.round(opacity * 100) / 100]);
+const seen = (project: Project, seconds: number) => layersAt(project, seconds * S).map(({ clip, motion }) => [clip.assetId, Math.round(motion.opacity * 100) / 100]);
 
 it('puts pictures on video tracks and sounds on audio tracks', () => {
   const both = edit.appendPicture(edit.appendAudioClip(film, 'song').project, 'photo').project;

@@ -28,6 +28,7 @@ interface Props {
 /** A track's name and mixing controls. Stays in view while the timeline scrolls sideways. */
 export function TrackHeader({ project, track, active, width, trackAt, onDropTarget }: Props) {
   const tracks = tracksOf(project, track.kind);
+  const isText = track.kind === 'text';
   const index = tracks.indexOf(track);
   const dragging = useRef(false);
   const change = (label: string, next: Partial<Track>) => applyEdit(project.id, label, (p) => updateTrack(p, track.id, next));
@@ -97,21 +98,21 @@ export function TrackHeader({ project, track, active, width, trackAt, onDropTarg
           else event.currentTarget.value = track.name;
         }}
       />
-      {track.kind === 'video' && (
-        <Toggle label="Hide picture" pressed={track.hidden} className="aria-pressed:bg-danger aria-pressed:text-bg" onClick={() => void change('Hide picture', { hidden: !track.hidden })}>
+      {track.kind !== 'audio' && (
+        <Toggle label={isText ? 'Hide text' : 'Hide picture'} pressed={track.hidden} className="aria-pressed:bg-danger aria-pressed:text-bg" onClick={() => void change(isText ? 'Hide text' : 'Hide picture', { hidden: !track.hidden })}>
           {track.hidden ? <EyeOff size={14} aria-hidden="true" /> : <Eye size={14} aria-hidden="true" />}
         </Toggle>
       )}
-      <Toggle label="Mute" pressed={track.muted} className="aria-pressed:bg-danger aria-pressed:text-bg" onClick={() => void change('Mute', { muted: !track.muted })}>
+      {!isText && <Toggle label="Mute" pressed={track.muted} className="aria-pressed:bg-danger aria-pressed:text-bg" onClick={() => void change('Mute', { muted: !track.muted })}>
         M
-      </Toggle>
-      <Toggle label="Solo" hint="Hear only this track" pressed={track.solo} className="aria-pressed:bg-audio aria-pressed:text-bg" onClick={() => void change('Solo', { solo: !track.solo })}>
+      </Toggle>}
+      {!isText && <Toggle label="Solo" hint="Hear only this track" pressed={track.solo} className="aria-pressed:bg-audio aria-pressed:text-bg" onClick={() => void change('Solo', { solo: !track.solo })}>
         S
-      </Toggle>
+      </Toggle>}
       <Toggle label="Lock" hint="Protect from changes" pressed={track.locked} className="aria-pressed:bg-line aria-pressed:text-ink" onClick={() => void change('Lock', { locked: !track.locked })}>
         {track.locked ? <Lock size={13} aria-hidden="true" /> : <LockOpen size={13} aria-hidden="true" />}
       </Toggle>
-      <Slider
+      {!isText && <><Slider
         label="Volume"
         className="ml-2 w-28 min-w-12 shrink"
         value={track.volume}
@@ -142,7 +143,7 @@ export function TrackHeader({ project, track, active, width, trackAt, onDropTarg
       />
       <span aria-hidden="true" className="text-[11px] text-muted max-sm:hidden">
         R
-      </span>
+      </span></>}
       <ActionMenu
         label={`Actions for ${track.name}`}
         actions={[

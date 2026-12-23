@@ -1,11 +1,14 @@
-import { ChevronFirst, ChevronLast, Maximize, TriangleAlert } from 'lucide-react';
+import { Camera, ChevronFirst, ChevronLast, Maximize, TriangleAlert } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { buttonClass } from '@/components/ui/buttonStyles';
 import { Tip } from '@/components/ui/Tip';
 import type { Project } from '@/core/project/schema';
 import { stepFrame } from '@/features/timeline/stepFrame';
-import { mediaRepository } from '@/services/storage';
 import type { PreviewPlayer, VisiblePicture } from '@/services/video/PreviewPlayer';
+import { safeFileName, saveFile } from '@/services/saveFile';
+import { formatTimecode } from '@/core/time/format';
+import { micros } from '@/core/time/micros';
+import { notify } from '@/stores/notificationStore';
 import { errorMessage } from '@/stores/errorMessage';
 import { usePlaybackStore } from '@/stores/playbackStore';
 import { usePreviewStore } from '@/stores/previewStore';
@@ -22,12 +25,12 @@ const clock = {
 
 /** The picture at the playhead, in the project's shape. */
 export function Preview({ project }: { project: Project }) {
-  const { clips, tracks, settings, assets } = project;
+  const { clips, tracks, settings, assets, luts } = project;
   const { width, height } = settings.canvas;
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const boxRef = useRef<HTMLDivElement>(null);
   const player = useRef<PreviewPlayer>(undefined);
-  const latest = useRef({ clips, tracks, settings });
+  const latest = useRef({ clips, tracks, settings, luts });
   const [problems, setProblems] = useState<ReadonlyMap<string, unknown>>(new Map());
   const [loadError, setLoadError] = useState<string>();
 
@@ -37,10 +40,10 @@ export function Preview({ project }: { project: Project }) {
   const lockedTracks = useMemo(() => new Set(tracks.filter((track) => track.locked).map((track) => track.id)), [tracks]);
 
   useEffect(() => {
-    const shown = draft ? clips.map((clip) => (clip.id === draft.clipId ? { ...clip, picture: draft.picture } : clip)) : clips;
-    latest.current = { clips: shown, tracks, settings };
+    const shown = draft ? clips.map((clip) => (clip.id === draft.clipId ? { ...clip, ...draft.change } : clip)) : clips;
+    latest.current = { clips: shown, tracks, settings, luts };
     player.current?.setProject(latest.current);
-  }, [clips, tracks, settings, draft]);
+  }, [clips, tracks, settings, luts, draft]);
 
   useEffect(() => {
     const [canvas, box] = [canvasRef.current, boxRef.current];
@@ -53,15 +56,10 @@ export function Preview({ project }: { project: Project }) {
     const observer = new ResizeObserver(resize);
     observer.observe(box);
     // Loaded when a preview is first shown, because the decoder is large.
-    Promise.all([import('@/services/video/PreviewPlayer'), import('@/services/video/openPicture')]).then(
-      ([{ PreviewPlayer }, { openPicture }]) => {
+    Promise.all([import('@/services/video/PreviewPlayer'), import('./openStoredPicture')]).then(
+      ([{ PreviewPlayer }, { openStoredPicture }]) => {
         if (!active) return;
-        const open = async (assetId: string) => {
-          const file = await mediaRepository.getFile(assetId);
-          if (!file) throw new Error('The file is missing from this device. Replace it in Media.');
-          return openPicture(file);
-        };
-        player.current = new PreviewPlayer(canvas, latest.current, open, clock, setProblems, setVisible);
+        player.current = new PreviewPlayer(canvas, latest.current, openStoredPicture, clock, setProblems, setVisible);
         resize();
       },
       (error: unknown) => active && setLoadError(errorMessage(error)),
@@ -75,6 +73,19 @@ export function Preview({ project }: { project: Project }) {
   }, []);
 
   const empty = clips.length === 0;
+  const [saving, setSaving] = useState(false);
+  async function saveStill() {
+    setSaving(true);
+    try {
+      const time = clock.getPosition();
+      const [{ renderStill }, { openStoredPicture }] = await Promise.all([import('@/services/video/renderStill'), import('./openStoredPicture')]);
+      saveFile(await renderStill(project, time, openStoredPicture), `${safeFileName(project.name)} ${formatTimecode(micros(time)).replaceAll(':', '-')}.png`);
+    } catch (error) {
+      notify({ tone: 'error', title: 'The picture wasn’t saved', detail: errorMessage(error) });
+    } finally {
+      setSaving(false);
+    }
+  }
 
   return (
     <div data-testid="canvas-frame" className="flex h-full flex-col bg-[#141516]">
@@ -115,6 +126,11 @@ export function Preview({ project }: { project: Project }) {
         <span className="mx-2 text-[12px] text-muted tabular-nums">
           {width} × {height}
         </span>
+        <Tip label="Save this picture as a PNG image">
+          <button type="button" aria-label="Save this picture" disabled={empty || saving} className={buttonClass('ghost', 'icon')} onClick={() => void saveStill()}>
+            <Camera size={16} aria-hidden="true" />
+          </button>
+        </Tip>
         {document.fullscreenEnabled && (
           <Tip label="Full screen">
             <button type="button" aria-label="Full screen" className={buttonClass('ghost', 'icon')} onClick={() => void boxRef.current?.requestFullscreen()}>

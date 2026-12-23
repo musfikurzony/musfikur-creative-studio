@@ -6,7 +6,7 @@ import type { Clip } from '@/core/timeline/timeline';
 import type { VisiblePicture } from '@/services/video/PreviewPlayer';
 import { useEditorStore } from '@/stores/editorStore';
 import { usePreviewStore } from '@/stores/previewStore';
-import { placeClip } from './placeClip';
+import { draftPicture, placeClip } from './placeClip';
 
 interface Props {
   projectId: string;
@@ -23,6 +23,7 @@ const LABELS: Record<Grip, string> = { move: 'Move picture', scale: 'Resize pict
 interface Gesture {
   grip: Grip;
   clip: Clip;
+  before: Placement;
   startX: number;
   startY: number;
   /** Middle of the picture on the screen. */
@@ -39,6 +40,12 @@ const SNAP_PIXELS = 6;
 const SNAP_DEGREES = 3;
 const DRAG_THRESHOLD = 3;
 
+/** Inside a large picture, so that it is always in view. Beside a small one, such as a line of text, which it would cover. */
+function rotateHandlePlace({ centerY, height }: { centerY: number; height: number }, canvas: Size): string {
+  if (height > canvas.height * 0.35) return 'bottom-3';
+  return centerY > canvas.height * 0.6 ? '-top-9' : '-bottom-9';
+}
+
 /** Lets the selected picture be moved, resized and turned in the preview. A click selects the picture under it. */
 export function PlacementHandles({ projectId, canvas, clips, lockedTracks, visible }: Props) {
   const area = useRef<HTMLDivElement>(null);
@@ -49,10 +56,10 @@ export function PlacementHandles({ projectId, canvas, clips, lockedTracks, visib
   const clipId = useEditorStore((state) => state.clipId);
   const draft = usePreviewStore((state) => state.draft);
 
-  const placed = visible.flatMap(({ clipId: id, width, height }) => {
+  const placed = visible.flatMap(({ clipId: id, width, height, placement }) => {
     const clip = clips.find((c) => c.id === id);
     if (!clip) return [];
-    const picture = draft?.clipId === id ? draft.picture : clip.picture;
+    const picture = (draft?.clipId === id ? draft.change.picture : undefined) ?? placement;
     return [{ clip, picture, geometry: geometryOf(canvas, { width, height }, picture) }];
   });
   const selected = placed.find(({ clip }) => clip.id === clipId);
@@ -73,15 +80,14 @@ export function PlacementHandles({ projectId, canvas, clips, lockedTracks, visib
     event.currentTarget.setPointerCapture(event.pointerId);
     const unit = box.width / canvas.width;
     const { centerX, centerY } = selected.geometry;
-    gesture.current = { grip, clip: selected.clip, startX: event.clientX, startY: event.clientY, middleX: box.left + centerX * unit, middleY: box.top + centerY * unit, unit };
+    gesture.current = { grip, clip: selected.clip, before: selected.picture, startX: event.clientX, startY: event.clientY, middleX: box.left + centerX * unit, middleY: box.top + centerY * unit, unit };
   }
 
   function move(event: PointerEvent<HTMLElement>) {
     const current = gesture.current;
     if (!current) return;
-    const { grip, clip, startX, startY, middleX, middleY, unit } = current;
+    const { grip, clip, before, startX, startY, middleX, middleY, unit } = current;
     if (!current.change && Math.hypot(event.clientX - startX, event.clientY - startY) < DRAG_THRESHOLD) return;
-    const before = clip.picture;
     if (grip === 'move') {
       const snap = (value: number, size: number) => (Math.abs(value * size * unit) < SNAP_PIXELS ? 0 : Math.max(-5, Math.min(5, value)));
       const x = snap(before.x + (event.clientX - startX) / unit / canvas.width, canvas.width);
@@ -97,7 +103,7 @@ export function PlacementHandles({ projectId, canvas, clips, lockedTracks, visib
       const straight = Math.round(angle / 90) * 90;
       current.change = { angle: Math.abs(angle - straight) < SNAP_DEGREES ? normalAngle(straight) : Math.round(angle * 10) / 10 };
     }
-    usePreviewStore.getState().setDraft({ clipId: clip.id, picture: { ...before, ...current.change } });
+    draftPicture(clip, { ...before, ...current.change });
   }
 
   function end() {
@@ -157,7 +163,10 @@ export function PlacementHandles({ projectId, canvas, clips, lockedTracks, visib
               <span
                 data-grip="rotate"
                 data-testid="rotate-handle"
-                className="absolute bottom-3 left-1/2 grid size-7 -translate-x-1/2 cursor-grab touch-none place-items-center rounded-full border-2 border-video bg-ink text-bg"
+                className={cx(
+                  'absolute left-1/2 grid size-7 -translate-x-1/2 cursor-grab touch-none place-items-center rounded-full border-2 border-video bg-ink text-bg',
+                  rotateHandlePlace(selected.geometry, canvas),
+                )}
               >
                 <RotateCw size={14} aria-hidden="true" className="pointer-events-none" />
               </span>

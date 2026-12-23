@@ -1,5 +1,6 @@
 import { createId } from '../project/createProject';
 import { micros, type Micros } from '../time/micros';
+import { moveKeys } from './keys';
 import { clipEnd, sourceLength, type Clip } from './timeline';
 
 /**
@@ -34,14 +35,22 @@ export function resizeClip(clip: Clip, from: number, to: number): Clip {
     ...clip,
     start: micros(clip.start + from),
     duration: micros(to - from),
+    keys: moveKeys(clip.keys, (time) => time - from),
     sourceStart: clip.still ? clip.sourceStart : micros(clip.sourceStart + (clip.reversed ? clip.duration - to : from) * clip.speed),
   });
 }
 
-/** Like resizeClip, for cutting pieces out: a fade stays only on an edge that was not cut. */
+/** Like resizeClip, for cutting pieces out: a fade or an entrance stays only on an edge that was not cut. */
 function sliceClip(clip: Clip, from: number, to: number): Clip {
+  const [first, last] = [from === 0, to === clip.duration];
   return resizeClip(
-    { ...clip, fadeIn: from === 0 ? clip.fadeIn : micros(0), fadeOut: to === clip.duration ? clip.fadeOut : micros(0) },
+    {
+      ...clip,
+      fadeIn: first ? clip.fadeIn : micros(0),
+      fadeOut: last ? clip.fadeOut : micros(0),
+      enter: first ? clip.enter : { ...clip.enter, type: 'none' },
+      leave: last ? clip.leave : { ...clip.leave, type: 'none' },
+    },
     from,
     to,
   );
@@ -136,12 +145,15 @@ export function edgeLimits(lane: Lane, clip: Clip, sourceDuration: number) {
 }
 
 const PLAY_KEYS = ['gain', 'speed', 'keepPitch', 'pitch', 'still', 'muted'] as const;
+const LOOK_KEYS = ['picture', 'look', 'text'] as const;
+const same = (a: unknown, b: unknown) => a === b || JSON.stringify(a) === JSON.stringify(b);
 
 /** Whether `second` carries on exactly where `first` stops, in time and in the file. */
 export function continues(first: Clip, second: Clip): boolean {
   if (first.assetId !== second.assetId || first.reversed !== second.reversed || clipEnd(first) !== second.start) return false;
   if (PLAY_KEYS.some((key) => first[key] !== second[key])) return false;
-  if (JSON.stringify(first.picture) !== JSON.stringify(second.picture)) return false;
+  if (LOOK_KEYS.some((key) => !same(first[key], second[key]))) return false;
+  if (!same(first.keys, moveKeys(second.keys, (time) => time + first.duration))) return false;
   const [earlier, later] = first.reversed ? [second, first] : [first, second];
   // At other speeds than 1, cuts are rounded to whole microseconds.
   return Math.abs(earlier.sourceStart + sourceLength(earlier) - later.sourceStart) <= (first.speed === 1 ? 0 : 3);
@@ -153,6 +165,7 @@ export const joinPair = (first: Clip, second: Clip): Clip =>
     duration: micros(first.duration + second.duration),
     sourceStart: micros(Math.min(first.sourceStart, second.sourceStart)),
     fadeOut: second.fadeOut,
+    leave: second.leave,
   });
 
 /** Clips with the fades that are heard: their own, or the overlap with a neighbour when that is longer. */

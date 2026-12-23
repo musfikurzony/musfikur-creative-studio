@@ -1,95 +1,203 @@
+import { readFile } from 'node:fs/promises';
 import { expect, type Page } from '@playwright/test';
-import { level, listen, sine, wavFile } from './sound';
-import { button, clips, openAudioStudio } from './studio';
-import { test } from './test';
+import { button, clips, openVideoStudio, pixel, settled, watchPreview } from './studio';
+import { fixture, test } from './test';
 
-const effects = (page: Page) => page.getByRole('region', { name: 'Effects' });
-async function addEffect(page: Page, name: string) {
-  await button(page, 'Add effect').click();
-  await page.getByRole('menuitem', { name, exact: true }).click();
-  await expect(button(page, `${name} on`)).toBeVisible();
-}
-const hears = (page: Page, low: number, high: number) =>
+// corners.png is twice as wide as high. Its quarters are red (top left), green (top right), blue (bottom left) and black.
+const near = async (page: Page, x: number, y: number, color: [number, number, number], tolerance = 25) =>
   expect
-    .poll(
-      async () => {
-        const value = await level(page, 0.05);
-        return value >= low && value <= high ? 'in range' : value;
-      },
-      { intervals: [50] },
-    )
-    .toBe('in range');
+    .poll(async () => {
+      const seen = await pixel(page, x, y);
+      return seen.every((value, channel) => Math.abs(value - color[channel]!) <= tolerance) ? color : seen;
+    })
+    .toEqual(color);
 
-test('effects are heard, adjusted, switched and saved while playing', async ({ page }) => {
-  await listen(page);
-  await openAudioStudio(page, [wavFile('low.wav', 30, 44100, sine(200))], ['low.wav']);
-  await button(page, 'Play').click();
-  await hears(page, 0.48, 0.52);
-  // The sound goes on when an effect is added.
-  await addEffect(page, 'High-pass filter');
-  await hears(page, 0.45, 0.52);
-  const slider = effects(page).getByRole('slider', { name: 'Remove below' });
-  await slider.focus();
-  await page.keyboard.press('End');
-  await expect(slider).toHaveAttribute('aria-valuetext', '5 kHz');
-  await hears(page, 0, 0.01);
-  await button(page, 'High-pass filter on').click();
-  await hears(page, 0.48, 0.52);
-  await expect(button(page, 'Pause')).toBeVisible();
+const open = async (page: Page, title: string) => {
+  const toggle = page.getByRole('region', { name: title, exact: true }).getByRole('button', { name: title, exact: true });
+  if ((await toggle.getAttribute('aria-expanded')) === 'false') await toggle.click();
+};
+const slider = (page: Page, name: string) => page.getByRole('slider', { name, exact: true });
+const set = async (page: Page, name: string, key: string, times = 1) => {
+  await slider(page, name).focus();
+  for (let i = 0; i < times; i++) await page.keyboard.press(key);
+};
+const seek = async (page: Page, key: string, times = 1) => {
+  await page.getByTestId('clock').click();
+  await page.locator('body').evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+  for (let i = 0; i < times; i++) await page.keyboard.press(key);
+};
 
-  await button(page, 'Whole mix').click();
-  await addEffect(page, 'Limiter');
-  const ceiling = effects(page).getByRole('slider', { name: 'Ceiling' });
-  await ceiling.focus();
-  await page.keyboard.press('Home');
-  await hears(page, 0.055, 0.066);
+/** The largest and the average difference between the preview and the same frame saved in full size. */
+async function compareWithSaved(page: Page) {
+  await settled(page);
+  const waiting = page.waitForEvent('download');
+  await button(page, 'Save this picture').click();
+  const png = (await readFile(await (await waiting).path())).toString('base64');
+  return page.evaluate(async (data) => {
+    const image = await createImageBitmap(new Blob([Uint8Array.from(atob(data), (letter) => letter.charCodeAt(0))], { type: 'image/png' }));
+    const small = (source: CanvasImageSource) => {
+      const canvas = new OffscreenCanvas(320, 180);
+      const context = canvas.getContext('2d')!;
+      context.imageSmoothingQuality = 'high';
+      context.drawImage(source, 0, 0, 320, 180);
+      const { data } = context.getImageData(0, 0, 320, 180);
+      // Averages of small blocks. The preview of a phone is much smaller than the picture, so single pixels differ.
+      const blocks = new Float32Array(64 * 36 * 4);
+      for (let i = 0; i < data.length; i++) {
+        const [x, y] = [Math.floor((i >> 2) % 320 / 5), Math.floor((i >> 2) / 320 / 5)];
+        blocks[(y * 64 + x) * 4 + (i % 4)]! += data[i]! / 25;
+      }
+      return blocks;
+    };
+    const [a, b] = [small(document.querySelector<HTMLCanvasElement>('[data-testid=preview]')!), small(image)];
+    let [sum, largest, bright] = [0, 0, 0];
+    for (let i = 0; i < a.length; i++) {
+      const difference = Math.abs(a[i]! - b[i]!);
+      sum += difference;
+      largest = Math.max(largest, difference);
+      if (b[i]! > 40 && i % 4 !== 3) bright++;
+    }
+    return { size: [image.width, image.height], average: sum / a.length, largest, isBlack: bright < 20 };
+  }, png);
+}
 
+const expectSame = async (page: Page) => {
+  const { size, average, largest, isBlack } = await compareWithSaved(page);
+  expect({ size, isBlack }).toEqual({ size: [1920, 1080], isBlack: false });
+  expect(average).toBeLessThan(1.5);
+  expect(largest).toBeLessThan(30);
+};
+
+test.beforeEach(({ page }) => watchPreview(page));
+
+test('colors, color files, blur and green screen change the picture', async ({ page }) => {
+  await openVideoStudio(page, fixture('corners.png'), ['corners.png']);
+  await near(page, 0.25, 0.3, [255, 0, 0]);
+  await open(page, 'Color');
+  await page.getByLabel('Filter', { exact: true }).selectOption('Black and white');
+  await expect.poll(async () => { const seen = await pixel(page, 0.75, 0.3); return Math.max(...seen) - Math.min(...seen); }).toBeLessThan(4);
+  await expectSame(page);
+  await page.getByLabel('Filter', { exact: true }).selectOption('');
+  await near(page, 0.25, 0.3, [255, 0, 0]);
+
+  // A color table that turns every color into its opposite.
+  const rows = Array.from({ length: 8 }, (_, i) => [i & 1, (i >> 1) & 1, i >> 2].map((v) => 1 - v).join(' ')).join('\n');
+  await page.getByTestId('lut-picker').setInputFiles({ name: 'Negative.cube', mimeType: 'text/plain', buffer: Buffer.from(`LUT_3D_SIZE 2\n${rows}\n`) });
+  await near(page, 0.25, 0.3, [0, 255, 255]);
+  await near(page, 0.75, 0.7, [255, 255, 255]);
+  await expect(page.getByLabel('Color file (LUT)')).toContainText('Negative');
+  await set(page, 'Strength', 'Home');
+  await near(page, 0.25, 0.3, [255, 0, 0]);
+  await button(page, 'Undo').click();
   await page.reload();
-  await expect(button(page, 'High-pass filter on')).toHaveAttribute('aria-pressed', 'false');
-  await expect(slider).toHaveAttribute('aria-valuetext', '5 kHz');
-  await button(page, 'Play').click();
-  await hears(page, 0.055, 0.066);
+  await near(page, 0.25, 0.3, [0, 255, 255]);
+  await clips(page).locator('[data-clip-button]').click();
+  await page.getByLabel('Color file (LUT)').selectOption('');
+
+  await open(page, 'Blur and sharpen');
+  await set(page, 'Blur', 'End');
+  // The border between red and green runs together.
+  await expect.poll(async () => { const [r, g] = await pixel(page, 0.5, 0.3); return r > 80 && r < 180 && g > 60 && g < 180; }).toBe(true);
+  await expectSame(page);
+  await set(page, 'Blur', 'Home');
+
+  await open(page, 'Green screen');
+  await page.getByLabel('Make one color transparent').click();
+  await near(page, 0.75, 0.3, [0, 0, 0]);
+  await near(page, 0.25, 0.3, [255, 0, 0]);
+  await near(page, 0.25, 0.7, [0, 0, 255]);
+  await expectSame(page);
+
+  // Not a color file.
+  await page.getByTestId('lut-picker').setInputFiles({ name: 'wrong.cube', mimeType: 'text/plain', buffer: Buffer.from('hello') });
+  await expect(page.getByText('The color file wasn’t loaded')).toBeVisible();
 });
 
-test('noise reduction learns from a selection', async ({ page }) => {
-  await listen(page);
-  let seed = 1;
-  const noise = () => 0.05 * (((seed = (seed * 16807) % 2147483647) / 2147483647) * 2 - 1);
-  await openAudioStudio(page, [wavFile('hiss.wav', 20, 48000, noise)], ['hiss.wav']);
-  await addEffect(page, 'Noise reduction');
-  await expect(button(page, 'Learn noise from selection')).toBeDisabled();
-  await button(page, 'Start selection at playhead').click();
-  await button(page, 'Learn noise from selection').click();
-  await expect(page.getByText('Noise learned.')).toBeVisible();
-  await button(page, 'Play').click();
-  await hears(page, 0.001, 0.02);
+test('text has its own track, can be changed, and is saved', async ({ page }) => {
+  await openVideoStudio(page, fixture('corners.png'), ['corners.png']);
+  await button(page, 'Title').click();
+  await expect(clips(page)).toHaveCount(2);
+  await expect(page.getByRole('textbox', { name: 'Words' })).toHaveValue('Title');
+  await seek(page, 'ArrowRight', 2);
+  await expectSame(page);
+
+  // A black box makes the size of the text easy to see.
+  await page.getByRole('textbox', { name: 'Words' }).fill('M\nM\nM');
+  await set(page, 'Box behind', 'End');
+  await near(page, 0.5, 0.3, [0, 0, 0], 90);
+  await expect(clips(page).filter({ hasText: 'M' })).toHaveCount(1);
+  await expectSame(page);
+  await page.getByLabel('Typeface').selectOption('Playfair Display');
+  await button(page, 'Italic').click();
+  await expectSame(page);
+  await page.reload();
+  await clips(page).filter({ hasText: 'M' }).locator('[data-grip=move]').click();
+  await expect(page.getByRole('textbox', { name: 'Words' })).toHaveValue('M\nM\nM');
+  await expect(page.getByLabel('Typeface')).toHaveValue('playfair');
+  await expect(button(page, 'Italic')).toHaveAttribute('aria-pressed', 'true');
+  // Sound tools make no sense for text.
+  await expect(page.getByRole('slider', { name: 'Clip volume' })).toHaveCount(0);
+
+  await button(page, 'Undo').isDisabled();
+  await button(page, 'Watermark').click();
+  await expect(clips(page)).toHaveCount(3);
 });
 
-test('clip speed, volume and pitch', async ({ page }) => {
-  await listen(page);
-  await openAudioStudio(page, [wavFile('tone.wav', 8, 44100, sine(440, 0.1))], ['tone.wav']);
-  await page.getByLabel('Speed (%)').fill('200');
-  await page.keyboard.press('Enter');
-  await expect(page.getByText('/ 0:04.000')).toBeVisible();
-  await button(page, 'Normalize to −1 dB').click();
-  const volume = page.getByRole('region', { name: 'Properties' }).getByRole('slider', { name: 'Volume' });
-  await expect(volume).toHaveAttribute('aria-valuetext', /^\+(18\.9|19\.\d) dB$/);
-  await button(page, 'Play').click();
-  await hears(page, 0.85, 0.93);
-  await button(page, 'Undo').click();
-  await button(page, 'Undo').click();
-  await expect(page.getByText('/ 0:08.000')).toBeVisible();
-  await expect(clips(page)).toHaveCount(1);
+test('a transition replaces one picture with the next', async ({ page }) => {
+  await openVideoStudio(page, [fixture('green.png'), fixture('corners.png')], ['green.png', 'corners.png']);
+  await button(page, 'Fill canvas').click();
+  await open(page, 'Transitions');
+  await page.getByLabel('From the clip before').selectOption('Wipe right');
+  await expect(page.getByText('as long as the clips overlap')).toBeVisible();
+  // The overlap is the last second of the first clip, from 4 to 5 seconds. Stop in its middle.
+  await seek(page, 'Home');
+  await seek(page, 'ArrowRight', 4);
+  for (let i = 0; i < 15; i++) await page.keyboard.press('.');
+  await near(page, 0.2, 0.25, [255, 0, 0]);
+  const [red, green] = await pixel(page, 0.7, 0.8);
+  expect(red).toBeLessThan(100);
+  expect(green).toBeGreaterThan(80);
+  await expectSame(page);
+  await seek(page, 'ArrowRight');
+  await near(page, 0.7, 0.8, [0, 0, 0]);
 });
 
-test('the analysis shows real measurements', async ({ page }) => {
-  const sound = (t: number) => (t > 3 && t < 4 ? 0 : sine(1000)(t));
-  await openAudioStudio(page, [wavFile('a.wav', 6, 48000, sound)], ['a.wav']);
-  await button(page, 'Analyze selection').click();
-  const dialog = page.getByRole('dialog', { name: 'Sound analysis' });
-  await expect(dialog.getByText('-6.0 dB')).toBeVisible();
-  await expect(dialog.getByText('Pauses: 1')).toBeVisible();
-  await expect(dialog.getByText('No clipping found')).toBeVisible();
-  await dialog.getByRole('button', { name: '0:03.0 – 0:04.0' }).click();
-  await expect(page.getByTestId('clock')).toHaveText('0:03.000');
+test('a picture moves between keyframes', async ({ page }) => {
+  await openVideoStudio(page, fixture('corners.png'), ['corners.png']);
+  await seek(page, 'Home');
+  await button(page, 'Keyframe for left and right').click();
+  await expect(page.getByTestId('keyframe')).toHaveCount(1);
+  await seek(page, 'ArrowRight', 2);
+  await set(page, 'Left and right', 'End');
+  await expect(page.getByTestId('keyframe')).toHaveCount(2);
+  // All the way to the right it is out of view, half way its left half is seen.
+  await near(page, 0.75, 0.3, [0, 0, 0]);
+  await seek(page, 'ArrowLeft');
+  await near(page, 0.75, 0.3, [255, 0, 0]);
+  await near(page, 0.25, 0.3, [0, 0, 0]);
+  await expect(slider(page, 'Left and right')).toHaveAttribute('aria-valuetext', '50%');
+  await expectSame(page);
+
+  await button(page, 'Previous keyframe').click();
+  await near(page, 0.25, 0.3, [255, 0, 0]);
+  await page.getByLabel('Movement after this keyframe').selectOption('Jump');
+  await seek(page, 'ArrowRight');
+  await near(page, 0.25, 0.3, [255, 0, 0]);
+  await button(page, 'Reset').first().click();
+  await expect(page.getByTestId('keyframe')).toHaveCount(0);
+});
+
+test('subtitles come from a file and go back to one', async ({ page }) => {
+  await openVideoStudio(page, fixture('corners.png'), ['corners.png']);
+  const srt = '1\n00:00:00,500 --> 00:00:01,500\nHello there\n\n2\n00:00:02,000 --> 00:00:04,000\nTwo\nlines\n';
+  await page.getByTestId('subtitle-picker').setInputFiles({ name: 'words.srt', mimeType: 'application/x-subrip', buffer: Buffer.from(srt) });
+  await expect(clips(page)).toHaveCount(3);
+  const waiting = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Save “Subtitles” as .srt' }).click();
+  expect(await readFile(await (await waiting).path(), 'utf8')).toBe(srt);
+  await seek(page, 'Home');
+  await seek(page, 'ArrowRight', 3);
+  await expectSame(page);
+  await page.getByTestId('subtitle-picker').setInputFiles({ name: 'words.srt', mimeType: 'application/x-subrip', buffer: Buffer.from('nothing') });
+  await expect(page.getByText('The subtitles weren’t added')).toBeVisible();
 });

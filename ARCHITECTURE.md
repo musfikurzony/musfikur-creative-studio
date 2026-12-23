@@ -142,7 +142,7 @@ belongs there. Frames are decoded a few ahead by WebCodecs, outside the page's m
 out. Clips are opened a second early so cuts do not wait. Decoded frames are closed as soon as they were shown, and at most a few wait.
 Playing backwards decodes half a second at a time forwards and turns it around, in reduced size.
 
-**The preview draws with Canvas 2D on the page.** Decoding is already in the background, and drawing a few pictures is cheap. `drawLayer`
+**The preview draws with Canvas 2D on the page.** Decoding is already in the background, and drawing a few pictures is cheap. `FramePainter`
 also works in a worker, for video export.
 
 **Still pictures** are clips with `still` set. They can be any length and have no sound.
@@ -152,6 +152,23 @@ also works in a worker, for video export.
 
 **Dragging makes a draft.** The preview draws the draft at once, and one edit is saved when the mouse is released. That edit
 is worked out from the saved project, so quick changes one after another cannot undo each other.
+
+**One painter for everything.** `FramePainter` (`services/video/drawFrame.ts`) draws the preview, saved pictures and, later, finished
+videos. Everything is measured in the project's canvas or in parts of the picture, never in pixels of the screen. The browser tests
+compare the preview with the same frame saved in full size.
+
+**Colors are changed on the graphics card.** `LookRenderer` puts one picture at a time through a WebGL 2 shader and hands it back to
+Canvas 2D. Without WebGL 2, pictures are shown without color effects and the panel says so. Color tables are stored in `project.luts`,
+so backups contain them.
+
+**Movement belongs to the clip.** Keyframes are stored in the clip, counted from its start. Cutting a clip keeps the keyframes outside of
+it, so what is left moves as before. The always empty `transitions` and `keyframes` lists of the project are gone.
+
+**Transitions are plain functions** from progress to how the two pictures move, fade and are cut off (`core/timeline/motion.ts`).
+A new one is a new entry there. A transition has no length of its own: it lasts as long as the two clips overlap.
+
+**Text is drawn as letters, not as a stored picture**, so it is sharp at any size. The typefaces are part of the app, because the ones on
+a computer differ and lines would break in other places.
 
 ## Changes from the original specification
 

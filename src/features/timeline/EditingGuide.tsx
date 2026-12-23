@@ -10,6 +10,9 @@ const STEPS = [
   ['Select a part', 'Drag across a waveform or the pictures of a video. On a touch screen, use the [ and ] buttons to start and end at the playhead.'],
   ['Video', 'A video keeps its own sound, so they stay in sync. Use Detach sound in the Clip panel to edit the sound by itself. Pictures on a higher track cover the ones below.'],
   ['Picture', 'Click a picture in the preview, then drag it to move it, a corner to resize it, or the round arrow to turn it. Crop, mirror and fill the canvas in the Clip panel.'],
+  ['Text', 'Add it from the Text tools, then change the words, typeface and colors in the Clip panel. Drag it in the preview. Text tracks are always in front.'],
+  ['Movement', 'Press the diamond next to a value to set a keyframe, move the playhead, and change the value. The picture moves from one to the other.'],
+  ['Transitions', 'Select the second of two neighbouring clips and choose one under Transitions. Longer overlaps make longer transitions.'],
   ['Freeze', 'Holds the picture under the playhead for 3 seconds. Drag its edges to change that.'],
   ['Remove a part', 'Select it, then press Delete. What follows moves up. Use Silence to keep the time empty.'],
   ['Fade', 'Drag the round dots at the top corners of a clip.'],
@@ -18,7 +21,7 @@ const STEPS = [
   ['Record', 'Press the red dot. The recording starts at the playhead and goes on the current track, or on a new one if there is sound in the way.'],
   ['Effects', 'Add them to a track or to the whole mix in the Effects panel. Add them while playing to hear the difference.'],
   ['Snap', 'The magnet makes clips stick to the time grid while you drag.'],
-  ['Crossfade', 'Drag one clip over the end of another. The part they share blends, in sound and picture.'],
+  ['Crossfade', 'Drag one clip over the end of another. Their sounds blend, and the pictures use the transition you choose.'],
 ] as const;
 
 const KEYS = [

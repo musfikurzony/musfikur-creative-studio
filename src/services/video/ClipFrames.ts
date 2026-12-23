@@ -210,11 +210,15 @@ export class ClipFrames {
   private lastFrame = () => microsToFrame((clipEnd(this.clip) - 1) as Micros, this.rate);
 
   private secondsIn(source: PictureSource, frame: number): number {
-    const time = frameToMicros(frame, this.rate);
-    // A millisecond extra, because frame times are rounded.
-    if (source.repeats) return Math.max(0, time - this.clip.start) / 1e6 + 0.001;
-    return sourceTimeAt(this.clip, time) / 1e6;
+    return secondsIn(source, this.clip, frameToMicros(frame, this.rate));
   }
+}
+
+/** Which moment of the file belongs to a time on the timeline, in seconds. */
+export function secondsIn(source: PictureSource, clip: Clip, time: number): number {
+  // A millisecond extra, because frame times are rounded.
+  if (source.repeats) return Math.max(0, time - clip.start) / 1e6 + 0.001;
+  return sourceTimeAt(clip, time) / 1e6;
 }
 
 async function shrink(picture: PictureFrame): Promise<PictureFrame> {

@@ -13,7 +13,7 @@ Each phase is a tested release. The next one starts only after the current one p
 | **7. Audio export** | Save the mix | **Done** |
 | **8. Video preview** | See video on the timeline | **Done** |
 | **9. Video editing** | Cut and transform video | **Done** |
-| 10. Text and effects | Titles, transitions, color | Each effect looks the same in preview and in a test render |
+| **10. Text and effects** | Titles, transitions, color | **Done** |
 | 11. Audio with video | Edit both together | The sample project in the specification plays correctly |
 | 12. Visualizer | Animation driven by music | Each template is its own module and reacts to real audio |
 | 13. Rendering | Export video | The sample project exports to a file that plays elsewhere |

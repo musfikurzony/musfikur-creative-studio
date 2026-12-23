@@ -20,9 +20,15 @@ import {
   withCrossfades,
   type Lane,
 } from './lane';
+import { fromBase64, toBase64, type CubeTable } from '../color/cube';
+import type { Look } from '../color/look';
+import type { Cue } from '../text/subtitles';
+import { PLAIN_TEXT, TEXT_PRESETS, type TextPreset, type TextPresetId, type TextStyle } from '../text/text';
+import { keyAt, moveKeys, PICTURE_PROPERTIES, placementAt, valueAt, withKey, type Easing, type Key, type KeyProperty } from './keys';
+import type { EntranceId, TransitionId } from './motion';
 import { INSIDE, sourceTimeAt } from './picture';
-import type { Placement } from './placement';
-import { clipEnd, hasSound, PLAIN_CLIP, sourceLength, type Clip, type Track } from './timeline';
+import { PLAIN_PICTURE, type Placement } from './placement';
+import { clipEnd, hasSound, PLAIN_CLIP, sourceLength, timelineDuration, type Clip, type Track } from './timeline';
 import { addTrack, findTrack, tracksOf, type TrackKind } from './tracks';
 
 /**
@@ -51,6 +57,7 @@ export interface Clipboard {
   /** Start times count from the start of the copied stretch. */
   clips: Clip[];
   assets: Project['assets'];
+  luts: Project['luts'];
   /** The kind of track the clips belong on. */
   kind: TrackKind;
 }
@@ -124,15 +131,15 @@ export function placeRecording(source: Project, assetId: string, start: number, 
   const asset = source.assets.find((a) => a.id === assetId);
   const duration = micros((asset?.duration ?? 0) - lead);
   if (duration < MIN_CLIP_DURATION) throw new EditError('The recording is too short.');
-  return placeFreely(source, { ...PLAIN_CLIP, assetId, start: micros(start), duration, sourceStart: micros(lead) }, findTrack(source, trackId, 'audio'));
+  return placeFreely(source, 'audio', { ...PLAIN_CLIP, assetId, start: micros(start), duration, sourceStart: micros(lead) }, findTrack(source, trackId, 'audio'));
 }
 
-/** Puts a sound on the first of these tracks with room for it, or on a new one. */
-function placeFreely(source: Project, sound: Omit<Clip, 'id' | 'trackId'>, ...candidates: (Track | undefined)[]): EditResult {
-  const end = sound.start + sound.duration;
-  const free = candidates.find((track) => track && !track.locked && !trackLane(source, track.id).some((clip) => clip.start < end && clipEnd(clip) > sound.start));
-  const { project, track } = free ? { project: source, track: free } : addTrack(source);
-  const clip: Clip = { ...sound, id: createId(), trackId: track.id };
+/** Puts a clip on the first of these tracks with room for it, or on a new one. */
+function placeFreely(source: Project, kind: TrackKind, placed: Omit<Clip, 'id' | 'trackId'>, ...candidates: (Track | undefined)[]): EditResult {
+  const end = placed.start + placed.duration;
+  const free = candidates.find((track) => track && !track.locked && !trackLane(source, track.id).some((clip) => clip.start < end && clipEnd(clip) > placed.start));
+  const { project, track } = free ? { project: source, track: free } : addTrack(source, kind);
+  const clip: Clip = { ...placed, id: createId(), trackId: track.id };
   return { project: withLane(project, track.id, sortLane([...trackLane(project, track.id), clip])), selectClip: clip.id };
 }
 
@@ -141,13 +148,154 @@ export function detachSound(source: Project, clipId: string): EditResult {
   const clip = requireClip(source, clipId);
   if (!hasSound(clip)) throw new EditError('This clip has no sound to detach.');
   const silent = updateClip(source, clipId, (c) => ({ ...c, muted: true }));
-  return placeFreely(silent, clip, ...tracksOf(source, 'audio'));
+  return placeFreely(silent, 'audio', clip, ...tracksOf(source, 'audio'));
 }
 
-/** `change` is worked out from the placement as it is saved, which may be newer than what the screen shows. */
-export const setPicture = (project: Project, clipId: string, change: (before: Placement) => Partial<Placement>): EditResult => ({
-  project: updateClip(project, clipId, (clip) => ({ ...clip, picture: { ...clip.picture, ...change(clip.picture) } })),
+/** A moment within a clip, counted from its start. */
+const within = (clip: Clip, playhead: number) => Math.max(0, Math.min(clip.duration - 1, playhead - clip.start));
+
+/**
+ * Places a picture. `change` is worked out from the placement as it is saved, which may be newer than what the
+ * screen shows. What moves over time is changed at the playhead only.
+ */
+export const setPicture = (project: Project, clipId: string, change: (before: Placement) => Partial<Placement>, playhead = 0): EditResult => ({
+  project: updateClip(project, clipId, (clip) => {
+    const time = within(clip, playhead);
+    const changed = change(placementAt(clip, time));
+    const picture = { ...clip.picture, ...changed };
+    let { keys } = clip;
+    for (const property of PICTURE_PROPERTIES) {
+      const value = changed[property];
+      if (value === undefined || valueAt(keys, property, time) === undefined) continue;
+      keys = withKey(keys, property, time, value);
+      picture[property] = clip.picture[property];
+    }
+    return { ...clip, keys, picture };
+  }),
 });
+
+/** Puts the picture back as it was, without any movement. */
+export const resetPicture = (project: Project, clipId: string): EditResult => ({
+  project: updateClip(project, clipId, (clip) => ({ ...clip, keys: clip.keys.filter((key) => key.property === 'gain'), picture: clip.text ? { ...PLAIN_PICTURE, fit: 'original' } : PLAIN_PICTURE })),
+});
+
+const fixedValue = (clip: Clip, property: KeyProperty) => (property === 'gain' ? clip.gain : clip.picture[property]);
+
+/** Sets a keyframe at the playhead, or takes away the one that is there. Without any left, the value stays as it is now. */
+export const toggleKey = (project: Project, clipId: string, property: KeyProperty, playhead: number): EditResult => ({
+  project: updateClip(project, clipId, (clip) => {
+    const time = within(clip, playhead);
+    const value = valueAt(clip.keys, property, time) ?? fixedValue(clip, property);
+    const old = keyAt(clip.keys, property, time);
+    if (!old) return { ...clip, keys: withKey(clip.keys, property, time, value) };
+    const keys = clip.keys.filter((key) => key !== old);
+    if (keys.some((key) => key.property === property)) return { ...clip, keys };
+    return property === 'gain' ? { ...clip, keys, gain: value } : { ...clip, keys, picture: { ...clip.picture, [property]: value } };
+  }),
+});
+
+/** How the picture goes on from the keyframes at the playhead. */
+export const setEasing = (project: Project, clipId: string, playhead: number, easing: Easing): EditResult => ({
+  project: updateClip(project, clipId, (clip) => {
+    const here = (key: Key) => key.property !== 'gain' && keyAt(clip.keys, key.property, within(clip, playhead)) === key;
+    return { ...clip, keys: clip.keys.map((key) => (here(key) ? { ...key, easing } : key)) };
+  }),
+});
+
+export const setLook = (project: Project, clipId: string, change: (before: Look) => Partial<Look>): EditResult => ({
+  project: updateClip(project, clipId, (clip) => ({ ...clip, look: { ...clip.look, ...change(clip.look) } })),
+});
+
+/** Gives every clip on the same track the colors of this one. Their blur and green screen stay as they are. */
+export function applyLookToTrack(project: Project, clipId: string): EditResult {
+  const { look, trackId } = requireClip(project, clipId);
+  return {
+    project: withLane(project, trackId, trackLane(project, trackId).map((clip) => ({ ...clip, look: { ...look, blur: clip.look.blur, sharpen: clip.look.sharpen, key: clip.look.key } }))),
+  };
+}
+
+const MAX_LUTS = 20;
+
+/** Adds a color table to the project, unless it is there already, and uses it for a clip. */
+export function addLut(source: Project, clipId: string, name: string, { size, colors }: CubeTable): EditResult {
+  const data = toBase64(colors);
+  const known = source.luts.find((lut) => lut.size === size && lut.data === data);
+  if (!known && source.luts.length >= MAX_LUTS) throw new EditError(`A project can have up to ${MAX_LUTS} color files.`);
+  const lut = known ?? { id: createId(), name, size, data };
+  return setLook(known ? source : { ...source, luts: [...source.luts, lut] }, clipId, () => ({ lut: { id: lut.id, amount: 1 } }));
+}
+
+export const lutColors = (lut: Project['luts'][number]): Uint8Array<ArrayBuffer> => fromBase64(lut.data);
+
+/** How a clip replaces the one before it. Clips that only touch are pulled over each other first. */
+export function setTransition(source: Project, clipId: string, transition: TransitionId): EditResult {
+  const clip = requireClip(source, clipId);
+  const lane = trackLane(source, clip.trackId);
+  const before = lane[lane.indexOf(clip) - 1];
+  if (!before || clipEnd(before) < clip.start) throw new EditError('A transition needs another clip right before this one.');
+  const project = clipEnd(before) > clip.start ? source : crossfade(source, { clipId: before.id }).project;
+  return { project: updateClip(project, clipId, (c) => ({ ...c, transition })), selectClip: clipId };
+}
+
+export const setEntrance = (project: Project, clipId: string, side: 'enter' | 'leave', change: { type?: EntranceId; duration?: number }): EditResult => ({
+  project: updateClip(project, clipId, (clip) => ({
+    ...clip,
+    [side]: { type: change.type ?? clip[side].type, duration: micros(Math.max(0, Math.min(clip.duration, change.duration ?? clip[side].duration))) },
+  })),
+});
+
+/** Puts a text at the playhead, on a text track with room for it. */
+export function addText(source: Project, presetId: TextPresetId, playhead: Micros, trackId?: string): EditResult {
+  const preset: TextPreset = TEXT_PRESETS[presetId];
+  const whole = preset.wholeProject ? timelineDuration(source) : 0;
+  const entrance = (type: EntranceId = 'none') => ({ type, duration: micros(type === 'typewriter' ? 2_000_000 : 500_000) });
+  const text: Omit<Clip, 'id' | 'trackId'> = {
+    ...PLAIN_CLIP,
+    ...{ assetId: null, still: true, start: whole ? micros(0) : playhead, duration: whole ? micros(whole) : DEFAULT_STILL },
+    ...{ text: { ...PLAIN_TEXT, ...preset.text }, picture: { ...PLAIN_PICTURE, fit: 'original', ...preset.place } },
+    ...{ enter: entrance(preset.enter), leave: entrance(preset.leave) },
+  };
+  const chosen = source.tracks.find((track) => track.id === trackId && track.kind === 'text');
+  return placeFreely(source, 'text', text, chosen, ...tracksOf(source, 'text'));
+}
+
+export const setText = (project: Project, clipId: string, change: Partial<TextStyle>): EditResult => ({
+  project: updateClip(project, clipId, (clip) => (clip.text ? { ...clip, text: { ...clip.text, ...change } } : clip)),
+});
+
+/** Makes every text on the same track look and move like this one. The words stay. */
+export function applyTextStyleToTrack(project: Project, clipId: string): EditResult {
+  const { text, trackId, picture, enter, leave } = requireClip(project, clipId);
+  if (!text) return { project };
+  const lane = trackLane(project, trackId).map((clip) => (clip.text ? { ...clip, text: { ...text, content: clip.text.content }, picture, enter, leave } : clip));
+  return { project: withLane(project, trackId, lane) };
+}
+
+/** Puts subtitles on a new track of their own. Where they overlap, the later one takes over. */
+export function addSubtitles(source: Project, cues: readonly Cue[]): EditResult {
+  const { project, track } = addTrack(source, 'text');
+  const { text, place } = TEXT_PRESETS.subtitle;
+  const lane = cues.flatMap((cue, index): Clip[] => {
+    const end = Math.min(cue.end, cues[index + 1]?.start ?? Infinity);
+    if (end - cue.start < MIN_CLIP_DURATION) return [];
+    return [
+      {
+        ...PLAIN_CLIP,
+        ...{ id: createId(), trackId: track.id, assetId: null, still: true, start: micros(cue.start), duration: micros(end - cue.start) },
+        ...{ text: { ...PLAIN_TEXT, ...text, content: cue.text.slice(0, 2000) }, picture: { ...PLAIN_PICTURE, fit: 'original', ...place } },
+      },
+    ];
+  });
+  const renamed = { ...project, tracks: project.tracks.map((t) => (t === track ? { ...t, name: source.tracks.some((other) => other.name === 'Subtitles') ? t.name : 'Subtitles' } : t)) };
+  return { project: withLane(renamed, track.id, lane) };
+}
+
+/** The texts of a track, to save as subtitles. */
+export const cuesOf = (project: Project, trackId: string): Cue[] =>
+  trackLane(project, trackId).flatMap((clip, index, lane) => {
+    const text = clip.text?.content.trim();
+    return text ? [{ start: clip.start, end: Math.min(clipEnd(clip), lane[index + 1]?.start ?? Infinity), text }] : [];
+  });
 
 /** How long a frozen frame is shown at first. */
 const FREEZE = micros(3_000_000);
@@ -165,7 +313,7 @@ export function freezeFrame(project: Project, playhead: Micros, clipId?: string,
   const frozen: Clip = {
     ...PLAIN_CLIP,
     ...{ id: createId(), trackId: track.id, assetId: clip.assetId, start: micros(0), duration: FREEZE },
-    ...{ sourceStart: micros(Math.max(0, sourceTimeAt(clip, time) - INSIDE)), still: true, picture: clip.picture },
+    ...{ sourceStart: micros(Math.max(0, sourceTimeAt(clip, time) - INSIDE)), still: true, picture: placementAt(clip, time - clip.start), look: clip.look },
   };
   return { project: withLane(project, track.id, insertClips(lane, time, FREEZE, [frozen])), selectClip: frozen.id };
 }
@@ -186,7 +334,7 @@ export function setSpeed(project: Project, clipId: string, speed: number): EditR
   const duration = micros(sourceLength(clip) / speed);
   if (duration < MIN_CLIP_DURATION) throw new EditError('The clip would become too short.');
   const scale = duration / clip.duration;
-  const changed = fitFades({ ...clip, speed, duration, fadeIn: micros(clip.fadeIn * scale), fadeOut: micros(clip.fadeOut * scale) });
+  const changed = fitFades({ ...clip, speed, duration, keys: moveKeys(clip.keys, (time) => time * scale), fadeIn: micros(clip.fadeIn * scale), fadeOut: micros(clip.fadeOut * scale) });
   const next = lane.map((c) => (c === clip ? changed : c.start > clip.start ? { ...c, start: micros(c.start + duration - clip.duration) } : c));
   if (!isValidLane(next)) throw new EditError('This clip’s crossfades are too long for that speed. Shorten them first.');
   return { project: withLane(project, clip.trackId, next) };
@@ -200,7 +348,7 @@ export function moveClip(project: Project, clipId: string, start: number, trackI
   const clip = requireClip(project, clipId);
   const target = trackId ?? clip.trackId;
   const kindOf = (id: string) => project.tracks.find((track) => track.id === id)?.kind;
-  if (kindOf(target) !== kindOf(clip.trackId)) throw new EditError('Pictures belong on video tracks, and sounds on audio tracks.');
+  if (kindOf(target) !== kindOf(clip.trackId)) throw new EditError('Pictures belong on video tracks, sounds on audio tracks, and text on text tracks.');
   const rest = trackLane(project, clip.trackId).filter((c) => c !== clip);
   const others = target === clip.trackId ? rest : trackLane(project, target);
   const moved = { ...clip, trackId: target, start: nearestStart(others, clip.duration, start) };
@@ -269,6 +417,7 @@ export function copy(project: Project, target: EditTarget): Clipboard {
     length: micros(range.end - range.start),
     clips: clips.map((clip) => ({ ...clip, start: micros(clip.start - range.start) })),
     assets: project.assets.filter((asset) => used.has(asset.id)),
+    luts: project.luts.filter((lut) => clips.some((clip) => clip.look.lut?.id === lut.id)),
     kind: project.tracks.find((track) => track.id === trackId)?.kind ?? 'audio',
   };
 }
@@ -315,6 +464,7 @@ export function paste(source: Project, clipboard: Clipboard, time: number, repla
     project: {
       ...withLane(project, track.id, insertClips(lane, at, clipboard.length, clips)),
       assets: [...project.assets, ...clipboard.assets.filter((asset) => !present.has(asset.id))],
+      luts: [...project.luts, ...clipboard.luts.filter((lut) => !project.luts.some((other) => other.id === lut.id))],
     },
     ...(only && clips.length === 1 && { selectClip: only.id }),
     playhead: micros(at + clipboard.length),

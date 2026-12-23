@@ -1,3 +1,4 @@
+import { PLAIN_LOOK } from '../color/look';
 import { PLAIN_PICTURE } from '../timeline/placement';
 import { DEFAULT_AUDIO_EXPORT } from '../audio/exportFormats';
 import { CURRENT_SCHEMA_VERSION, projectSchema, type Project } from './schema';
@@ -49,6 +50,14 @@ const migrations: Record<number, Migration> = {
     const { clips } = project;
     if (!Array.isArray(clips)) return project;
     return { ...project, clips: clips.map((clip: object) => ({ picture: PLAIN_PICTURE, ...clip })) };
+  },
+  // Phase 10 adds text, colors, movement and transitions, which belong to the clips.
+  7: (project) => {
+    const { clips } = project;
+    if (!Array.isArray(clips)) return project;
+    const entrance = { type: 'none', duration: 500_000 };
+    const added = { look: PLAIN_LOOK, text: null, keys: [], transition: 'dissolve', enter: entrance, leave: entrance };
+    return { ...project, luts: [], clips: clips.map((clip: object) => ({ ...added, ...clip })) };
   },
 };
 

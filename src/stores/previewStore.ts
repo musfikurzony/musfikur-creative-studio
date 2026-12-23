@@ -1,9 +1,9 @@
 import { create } from 'zustand';
-import type { Placement } from '@/core/timeline/placement';
+import type { Clip } from '@/core/timeline/timeline';
 
 interface PreviewState {
-  /** A placement that is being dragged and not saved yet. */
-  draft: { clipId: string; picture: Placement } | undefined;
+  /** Changes to the picture of a clip that are being dragged or typed and not saved yet. */
+  draft: { clipId: string; change: Partial<Clip> } | undefined;
   setDraft(draft: PreviewState['draft']): void;
 }
 

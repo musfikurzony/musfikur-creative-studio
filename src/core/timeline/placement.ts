@@ -49,7 +49,8 @@ export function geometryOf(canvas: Size, picture: Size, { crop, fit, scale, turn
   // A quarter turn swaps the sides, and the picture is fitted as it will be seen.
   const [seenWidth, seenHeight] = turns % 2 ? [source.height, source.width] : [source.width, source.height];
   const [byWidth, byHeight] = [canvas.width / seenWidth, canvas.height / seenHeight];
-  const zoom = (fit === 'cover' ? Math.max(byWidth, byHeight) : Math.min(byWidth, byHeight)) * scale;
+  const fitted = { contain: Math.min(byWidth, byHeight), cover: Math.max(byWidth, byHeight), original: 1 };
+  const zoom = fitted[fit] * scale;
   return {
     source,
     centerX: canvas.width * (0.5 + x),

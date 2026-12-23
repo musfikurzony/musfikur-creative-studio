@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.10.0 (2026-12-23), Phase 10: text, transitions and effects
+
+- Text tracks with titles, lower thirds, subtitles and watermarks, and six typefaces
+- Import .srt and .vtt subtitles, and save them as .srt
+- Sixteen transitions, and ways for pictures and text to appear and disappear
+- Color settings, filters, .cube color files, blur, sharpen and green screen
+- Keyframes for size, place, rotation and opacity
+- Save the picture in the preview as a PNG
+- Project format version 8. Older projects are converted when opened
+
 ## 0.9.0 (2026-12-23), Phase 9: video editing
 
 - Move, resize and turn pictures by dragging them in the preview

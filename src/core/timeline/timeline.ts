@@ -1,4 +1,5 @@
 import type { Project } from '../project/schema';
+import { PLAIN_LOOK } from '../color/look';
 import { PLAIN_PICTURE } from './placement';
 import { micros, type Micros } from '../time/micros';
 
@@ -18,6 +19,12 @@ export const PLAIN_CLIP: Omit<Clip, 'id' | 'trackId' | 'assetId' | 'start' | 'du
   keepPitch: true,
   pitch: 0,
   picture: PLAIN_PICTURE,
+  look: PLAIN_LOOK,
+  text: null,
+  keys: [],
+  transition: 'dissolve',
+  enter: { type: 'none', duration: 500_000 as Micros },
+  leave: { type: 'none', duration: 500_000 as Micros },
 };
 
 /** How much of the file a clip uses. */

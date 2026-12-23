@@ -12,8 +12,8 @@ const NAMES: Record<TrackKind, string> = { audio: 'Audio', video: 'Video', text:
 
 export const tracksOf = (project: Pick<Project, 'tracks'>, kind: TrackKind): Track[] => project.tracks.filter((track) => track.kind === kind);
 
-/** In the order they are shown: picture above sound. The topmost picture track is in front of the others. */
-export const shownTracks = (project: Pick<Project, 'tracks'>): Track[] => [...tracksOf(project, 'video'), ...tracksOf(project, 'audio')];
+/** In the order they are shown: text, then pictures, then sound. What is higher is in front. */
+export const shownTracks = (project: Pick<Project, 'tracks'>): Track[] => [...tracksOf(project, 'text'), ...tracksOf(project, 'video'), ...tracksOf(project, 'audio')];
 
 /** The chosen track, or the first one when the choice is gone or of another kind. */
 export const findTrack = (project: Pick<Project, 'tracks'>, trackId?: string, kind?: TrackKind): Track | undefined => {
@@ -21,7 +21,7 @@ export const findTrack = (project: Pick<Project, 'tracks'>, trackId?: string, ki
   return tracks.find((track) => track.id === trackId) ?? tracks[0];
 };
 
-/** A new picture track goes in front of the others, a new audio track below them. */
+/** A new text or picture track goes in front of the others of its kind, a new audio track below them. */
 export function addTrack(project: Project, kind: TrackKind = 'audio'): { project: Project; track: Track } {
   const tracks = tracksOf(project, kind);
   const label = NAMES[kind];

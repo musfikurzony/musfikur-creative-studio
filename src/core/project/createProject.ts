@@ -20,8 +20,7 @@ export function createProject(name: string, settings: ProjectSettings, now = Dat
     assets: [],
     clips: [],
     effects: [],
-    transitions: [],
-    keyframes: [],
+    luts: [],
     markers: [],
     exportSettings: { container: 'mp4', resolution: null, audio: DEFAULT_AUDIO_EXPORT },
   } satisfies Project);

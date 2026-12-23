@@ -114,6 +114,20 @@ Status: **Done** means built and tested. **Planned** means not built.
 | Freeze frame | Holds the picture under the playhead. Any length |
 | Speed, reverse, split, trim, duplicate | For picture and sound together. Backwards the preview is less sharp |
 
+## Done (Phase 10)
+
+| Feature | Notes |
+|---|---|
+| Titles, lower thirds, subtitles, watermarks | On their own tracks, always in front. Six typefaces, outline, shadow and box. Text can appear letter by letter |
+| Subtitle files | Reads .srt and .vtt, writes .srt. Formatting inside the text is left out |
+| Transitions | Dissolve, fade, wipe, slide, push, zoom and circle, where two clips overlap |
+| Appear and disappear | For every picture and text, with its own length |
+| Colors | Exposure, brightness, contrast, saturation, white balance, shadows, highlights, two-color tone and seven filters |
+| Color files (LUT) | Three-dimensional .cube files, saved in the project |
+| Blur, sharpen, green screen | Needs WebGL 2, like all color effects |
+| Keyframes | For size, place, rotation and opacity |
+| Save the current picture | As a PNG in the full size of the project |
+
 ## Pending (part of the interface, not built yet)
 
 | Feature | Phase |
@@ -124,7 +138,6 @@ Status: **Done** means built and tested. **Planned** means not built.
 
 | Area | Phase |
 |---|---|
-| Text, transitions, effects | 10 |
 | Combined audio and video editing | 11 |
 | Music visualizer | 12 |
 | Video rendering and export | 13 |

@@ -6,6 +6,9 @@ import type { WorkspaceId } from '@/features/workspaces/registry';
 interface UiState {
   lastWorkspace: Record<string, WorkspaceId>;
   snapToGrid: boolean;
+  /** Folded parts of the side panels, by title. */
+  openSections: Record<string, boolean>;
+  setSectionOpen(title: string, open: boolean): void;
   setSnapToGrid(snapToGrid: boolean): void;
   rememberWorkspace(projectId: string, workspace: WorkspaceId): void;
 }
@@ -15,6 +18,8 @@ export const useUiStore = create<UiState>()(
     (set) => ({
       lastWorkspace: {},
       snapToGrid: false,
+      openSections: {},
+      setSectionOpen: (title, open) => set((state) => ({ openSections: { ...state.openSections, [title]: open } })),
       setSnapToGrid: (snapToGrid) => set({ snapToGrid }),
       rememberWorkspace: (projectId, workspace) =>
         set((state) => ({ lastWorkspace: { ...state.lastWorkspace, [projectId]: workspace } })),

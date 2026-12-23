@@ -17,6 +17,7 @@ import type { Project } from '@/core/project/schema';
 import { EffectsPanel } from '@/features/effects/EffectsPanel';
 import { Preview } from '@/features/preview/Preview';
 import { RecordPanel } from '@/features/recording/RecordPanel';
+import { TextTools } from '@/features/text/TextTools';
 import { ClipProperties } from '@/features/timeline/ClipProperties';
 import { EditTools } from '@/features/timeline/EditTools';
 import { ProjectMedia } from '@/features/timeline/ProjectMedia';
@@ -193,6 +194,7 @@ function Tools({ workspace, project }: Props) {
         <>
           <ProjectMedia project={project} soundOnly={isAudio} />
           {isAudio && <RecordPanel projectId={project.id} />}
+          {!isAudio && <TextTools project={project} />}
           <EditTools project={project} forVideo={!isAudio} />
         </>
       )}
