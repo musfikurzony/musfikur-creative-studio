@@ -1,0 +1,3 @@
+/projects /app 200
+/projects/* /app 200
+/workspaces/* /app 200

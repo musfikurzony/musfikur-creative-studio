@@ -70,6 +70,11 @@ such as dragging will be grouped before saving.
 
 **Only screens are split into separate downloads.** Heavy engines (FFmpeg.wasm, WebGL) must be loaded on demand too.
 
+**Missing files are a real 404, and nothing is cached unchecked.** For a few seconds after a deploy, Cloudflare can serve the
+new page before its new scripts. By default Pages answers a missing script with the home page, and a long cache lifetime
+would keep that wrong answer. So `_redirects` lists the app's addresses, `404.html` covers everything else (both are copies of the page made at build time), and files use
+Pages' default caching (checked on each visit). **A new top-level address must be added to `public/_redirects`.**
+
 ## Changes from the original specification
 
 | Specification | Now | Reason |

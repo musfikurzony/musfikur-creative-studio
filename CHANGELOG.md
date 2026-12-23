@@ -7,6 +7,7 @@
 - Media added to a project while it is open, with missing files shown
 - Project backups: save and open `.mcsproj` files
 - Database version 2. Projects from 0.1.0 are kept
+- Fixed: opening the site during an update could leave it broken until the browser cache was cleared
 - Added Mediabunny for reading media files
 
 ## 0.1.0 (2026-12-23), Phase 1: foundation

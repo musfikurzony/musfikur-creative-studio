@@ -108,9 +108,11 @@ test('a form without a name explains the problem', async ({ page }) => {
   await expect(page.getByText('Give the project a name.')).toBeVisible();
 });
 
-test('unknown pages and projects are explained', async ({ page }) => {
+test('unknown pages and projects are explained', async ({ page, consoleErrors }) => {
   await page.goto('/nowhere');
   await expect(page.getByText('Page not found')).toBeVisible();
+  // On Cloudflare this address has a real 404 status, which browsers log as an error.
+  consoleErrors.length = 0;
   await page.goto('/workspaces/nope');
   await expect(page.getByText('Page not found')).toBeVisible();
   await page.goto('/projects/missing/video');
@@ -153,4 +155,12 @@ test('panels collapse, expand and remember their size', async ({ page, isMobile 
   const resized = (await panel.boundingBox())!.width;
   await page.reload();
   await expect.poll(async () => Math.abs((await panel.boundingBox())!.width - resized)).toBeLessThan(3);
+});
+
+test('missing files are not answered with a web page', async ({ request, baseURL }) => {
+  test.skip(baseURL?.includes('localhost:4173') ?? false, 'Only Cloudflare Pages applies these rules.');
+  expect((await request.get('/assets/missing.js')).status()).toBe(404);
+  const app = await request.get('/projects/any/video');
+  expect(app.status()).toBe(200);
+  expect(app.headers()['cache-control']).not.toContain('immutable');
 });

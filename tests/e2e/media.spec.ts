@@ -170,6 +170,6 @@ test('a backup restores a project and its media on another device', async ({ pag
 
   await page2.goto('/projects');
   await page2.getByTestId('backup-picker').setInputFiles(fixture('tone.mp3'));
-  await expect(page2.getByText('This isn’t a Musfikur Creative Studio backup.')).toBeVisible();
+  await expect(page2.getByText('This isn’t a Musfikur Creative Studio backup.').first()).toBeVisible();
   await other.close();
 });
