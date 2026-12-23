@@ -65,7 +65,8 @@ const expectSame = async (page: Page) => {
   const { size, average, largest, isBlack } = await compareWithSaved(page);
   expect({ size, isBlack }).toEqual({ size: [1920, 1080], isBlack: false });
   expect(average).toBeLessThan(1.5);
-  expect(largest).toBeLessThan(30);
+  // Systems smooth small letters differently. Moving everything by 6 of 1920 pixels already gives 40 to 58.
+  expect(largest).toBeLessThan(40);
 };
 
 test.beforeEach(({ page }) => watchPreview(page));

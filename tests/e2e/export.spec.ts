@@ -154,6 +154,27 @@ test('warns about clipping, and an export can be cancelled', async ({ page }) =>
   await expect(files(page).first()).toContainText('The mix was too loud');
 });
 
+test('volume points are in the exported file', async ({ page }) => {
+  await openAudioStudio(page, wavFile('a.wav', 4, 48000, sine(1000, 0.5)), ['a.wav']);
+  await page.locator('h1').first().click();
+  await page.keyboard.press('Home');
+  await button(page, 'Keyframe for volume').click();
+  await expect(page.getByTestId('volume-point')).toHaveCount(1);
+  await page.locator('h1').first().click();
+  await page.keyboard.press('ArrowRight');
+  await page.keyboard.press('ArrowRight');
+  await page.getByRole('region', { name: 'Properties' }).getByRole('slider', { name: 'Volume' }).first().focus();
+  await page.keyboard.press('Home');
+  await expect(page.getByTestId('volume-point')).toHaveCount(2);
+  await openExport(page);
+  const { left } = await readWav(await exportNow(page));
+  const peak = (second: number) => left.slice(second * 48000, second * 48000 + 480).reduce((most, value) => Math.max(most, Math.abs(value)), 0);
+  // From 0 to -36 dB in two seconds, and -18 dB half way.
+  expect(peak(0)).toBeCloseTo(0.5, 2);
+  expect(peak(1)).toBeCloseTo(0.5 * 10 ** (-18 / 20), 2);
+  expect(peak(3)).toBeCloseTo(0.5 * 10 ** (-36 / 20), 3);
+});
+
 test('an empty project explains what to do', async ({ page }) => {
   await openAudioStudio(page, [], []);
   await page.getByRole('navigation', { name: 'Workspaces' }).getByRole('link', { name: 'Export Center' }).click();
