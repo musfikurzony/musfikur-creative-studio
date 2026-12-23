@@ -183,6 +183,15 @@ Everything runs on the user's device. Nothing is uploaded, and the rest of the a
 | Improve light and color | Sets exposure, contrast and white balance with the usual sliders |
 | Models | Downloaded once from this site, checked, kept on the device, and removable |
 
+## Done (Phase 15)
+
+| Feature | Notes |
+|---|---|
+| Large projects | Tested with 1200 clips on 24 tracks |
+| Smaller copies of large videos | For anything clearly above Full HD at 60 pictures a second. Made while nothing plays or is exported. Can be turned off, which deletes them |
+| Preview sharpness | Full, half or quarter |
+| Earlier versions | Up to 30 for each project, about ten minutes of editing apart, in the menu of a project |
+
 ## Pending (part of the interface, not built yet)
 
 | Feature | Phase |
@@ -194,4 +203,4 @@ Everything runs on the user's device. Nothing is uploaded, and the rest of the a
 | Area | Phase |
 |---|---|
 | Text to speech, sharper video from small files | Open. Free models are too large or not free for every use |
-| Optimization, optional cloud sync | 15 |
+| Optional cloud sync | Open. Needs a decision about accounts |

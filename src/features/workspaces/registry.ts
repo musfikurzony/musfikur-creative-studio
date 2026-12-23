@@ -4,8 +4,6 @@ export type WorkspaceId = 'audio' | 'video' | 'visualizer' | 'ai' | 'media' | 'e
 
 export interface PlannedGroup {
   title: string;
-  /** Milestone number in ROADMAP.md. */
-  phase: number;
   items: string[];
 }
 
@@ -22,7 +20,7 @@ export interface Workspace {
   /** What is still to come. Empty once the workspace is finished. */
   planned: PlannedGroup[];
   /** Some of the workspace can be used already. */
-  started?: string;
+  started?: boolean;
 }
 
 const NEUTRAL = 'var(--color-ink)';
@@ -65,11 +63,11 @@ export const WORKSPACES: readonly Workspace[] = [
     icon: Sparkles,
     accent: NEUTRAL,
     summary: 'Optional helpers for slow jobs. They run on this device, without an account or costs.',
-    started: 'Ready to use.',
+    started: true,
     layout: 'page',
     planned: [
-      { title: 'Speech', phase: 15, items: ['Text to speech'] },
-      { title: 'Picture', phase: 15, items: ['Sharper video from small files'] },
+      { title: 'Speech', items: ['Text to speech'] },
+      { title: 'Picture', items: ['Sharper video from small files'] },
     ],
   },
   {
@@ -99,12 +97,5 @@ export const findWorkspace = (id: string | undefined): Workspace | undefined => 
 export const workspacePath = (workspace: WorkspaceId, projectId?: string): string =>
   projectId ? `/projects/${projectId}/${workspace}` : `/workspaces/${workspace}`;
 
-/** Whether there is something to use yet, and when the rest is planned. */
-export const availability = ({ planned, started }: Workspace): string => {
-  if (planned.length === 0) return 'Ready to use';
-  const phases = [...new Set(planned.map((group) => group.phase))];
-  const prefix = started ? `${started} More in` : 'Planned for';
-  if (phases.length === 1) return `${prefix} Phase ${phases[0]}`;
-  const [first, last] = [Math.min(...phases), Math.max(...phases)];
-  return `${prefix} Phases ${first}${last - first === phases.length - 1 && phases.length > 2 ? '–' : ' and '}${last}`;
-};
+/** Whether there is something to use yet. */
+export const availability = ({ planned, started }: Workspace): string => (planned.length === 0 || started ? 'Ready to use' : 'Planned');

@@ -34,7 +34,7 @@ export function Timeline({ project, empty, soundOnly }: { project: Project; empt
   const duration = timelineDuration(project);
   const [draftDuration, setDraftDuration] = useState(duration);
   const view = useTimelineView(microsToSeconds(duration), microsToSeconds(micros(Math.max(duration, draftDuration))));
-  const { viewport, zoom, width, scrollLeft } = view;
+  const { viewport, zoom, width, visibleFrom, visibleTo } = view;
   const trackAt = (clientY: number) => {
     const row = [...(viewport?.querySelectorAll<HTMLElement>('[data-track-id]') ?? [])].find((element) => {
       const { top, bottom } = element.getBoundingClientRect();
@@ -183,8 +183,6 @@ export function Timeline({ project, empty, soundOnly }: { project: Project; empt
     },
   };
 
-  const visibleFrom = scrollLeft;
-  const visibleTo = scrollLeft + width;
   const { step, ticks } = useMemo(() => rulerTicks(visibleFrom / zoom, visibleTo / zoom, zoom), [visibleFrom, visibleTo, zoom]);
   const items = useMediaStore((state) => state.items);
   const media = useMemo(() => {
@@ -260,6 +258,7 @@ export function Timeline({ project, empty, soundOnly }: { project: Project; empt
                 }
                 clips={shown.filter((clip) => clip.trackId === track.id)}
                 media={media}
+                viewport={viewport}
                 view={{ zoom, from: visibleFrom, to: visibleTo }}
                 onClick={(event) => onLaneClick(event, track.id)}
                 handlers={handlers}

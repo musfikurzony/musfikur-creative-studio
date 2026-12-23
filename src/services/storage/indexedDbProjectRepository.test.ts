@@ -1,9 +1,12 @@
 import { openDB } from 'idb';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createProject } from '@/core/project/createProject';
+import { addAssets } from '@/core/project/assets';
 import { defaultSettings } from '@/core/project/presets';
 import { createDatabase } from './database';
 import { createIndexedDbProjectRepository } from './indexedDbProjectRepository';
+import { appendAudioClip } from '@/core/timeline/edit';
+import { sampleItem } from '@/test/mediaSamples';
 import type { ProjectRepository } from './projectRepository';
 
 let dbName: string;
@@ -92,7 +95,65 @@ describe('IndexedDB project repository', () => {
     v1.close();
     expect(await repository.get(project.id)).toEqual(project);
     const upgraded = await openDB(dbName);
-    expect([...upgraded.objectStoreNames]).toEqual(['media', 'mediaFiles', 'projects', 'thumbnails', 'waveforms']);
+    expect([...upgraded.objectStoreNames]).toEqual(['media', 'mediaFiles', 'projects', 'smallCopies', 'thumbnails', 'versions', 'waveforms']);
     upgraded.close();
+  });
+});
+
+describe('earlier versions', () => {
+  const MINUTE = 60_000;
+  let now = Date.UTC(2026, 0, 1);
+  beforeEach(() => vi.spyOn(Date, 'now').mockImplementation(() => now));
+  afterEach(() => vi.restoreAllMocks());
+
+  /** A project with one clip, and a way to change it some minutes later. */
+  async function edited() {
+    const { project } = appendAudioClip(addAssets(demo(), [sampleItem('song')]), 'song');
+    await repository.add({ ...project, updatedAt: now });
+    const rename = (name: string, minutes: number) => {
+      now += minutes * MINUTE;
+      return repository.update(project.id, (p) => ({ ...p, name }));
+    };
+    return { id: project.id, rename };
+  }
+
+  it('keeps one after a pause, and one for every ten minutes of work', async () => {
+    const { id, rename } = await edited();
+    await rename('A', 1);
+    expect(await repository.listVersions(id)).toHaveLength(1);
+    for (let i = 0; i < 9; i++) await rename(`B${i}`, 1);
+    expect(await repository.listVersions(id)).toHaveLength(1);
+    await rename('C', 1);
+    await rename('D', 1);
+    expect(await repository.listVersions(id)).toHaveLength(2);
+    await rename('After lunch', 60);
+    const versions = await repository.listVersions(id);
+    expect(versions).toHaveLength(3);
+    expect(versions[0]).toMatchObject({ savedAt: now - 60 * MINUTE, clips: 1 });
+  });
+
+  it('goes back, and can return from that too', async () => {
+    const { id, rename } = await edited();
+    await rename('Good', 1);
+    await rename('Bad', 60);
+    const [good] = await repository.listVersions(id);
+    const restored = await repository.restoreVersion(id, good?.savedAt ?? 0);
+    expect(restored).toMatchObject({ id, name: 'Good' });
+    expect(restored.revision).toBe(3);
+    const [bad] = await repository.listVersions(id);
+    expect(await repository.restoreVersion(id, bad?.savedAt ?? 0)).toMatchObject({ name: 'Bad' });
+    await expect(repository.restoreVersion(id, 5)).rejects.toThrow('no longer there');
+    expect(await repository.get(id)).toMatchObject({ name: 'Bad' });
+  });
+
+  it('keeps the newest thirty, of this project alone, and removes them with it', async () => {
+    const [first, second] = [await edited(), await edited()];
+    await second.rename('Other', 60);
+    for (let i = 0; i < 35; i++) await first.rename(`${i}`, 20);
+    expect(await repository.listVersions(first.id)).toHaveLength(30);
+    expect(await repository.listVersions(second.id)).toHaveLength(1);
+    await repository.remove(first.id);
+    expect(await repository.listVersions(first.id)).toEqual([]);
+    expect(await repository.listVersions(second.id)).toHaveLength(1);
   });
 });

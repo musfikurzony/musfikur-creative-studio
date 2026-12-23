@@ -180,7 +180,8 @@ export function withCrossfades(lane: Lane): Clip[] {
     const overlapOut = next ? Math.max(0, clipEnd(clip) - next.start) : 0;
     const fadeIn = Math.max(overlapIn, Math.min(clip.fadeIn, clip.duration - overlapOut));
     const fadeOut = Math.max(overlapOut, Math.min(clip.fadeOut, clip.duration - fadeIn));
-    return { ...clip, fadeIn: micros(fadeIn), fadeOut: micros(fadeOut) };
+    // The same object if possible, so that only clips that changed are drawn again.
+    return fadeIn === clip.fadeIn && fadeOut === clip.fadeOut ? clip : { ...clip, fadeIn: micros(fadeIn), fadeOut: micros(fadeOut) };
   });
 }
 

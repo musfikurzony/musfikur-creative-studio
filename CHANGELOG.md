@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.15.0 (2026-12-23), Phase 15: optimization
+
+- Large projects are much quicker: only clips on screen are drawn, and an edit redraws only what it changed
+- Undo needs far less memory in large projects
+- Smaller copies of 4K and other heavy videos for the preview, made in the background. Exports use the originals
+- Choice of preview sharpness: full, half or quarter
+- Earlier versions of a project, kept by themselves about every ten minutes, can be restored
+- Performance tests with a project of 1200 clips on 24 tracks
+
 ## 0.14.0 (2026-12-23), Phase 14: AI Studio
 
 - Nine optional helpers that run on the user's device, without an account, costs or keys

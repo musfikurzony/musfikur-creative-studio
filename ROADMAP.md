@@ -18,4 +18,5 @@ Each phase is a tested release. The next one starts only after the current one p
 | **12. Visualizer** | Animation driven by music | **Done** |
 | **13. Rendering** | Export video | **Done** |
 | **14. AI Studio** | Optional helpers | **Done** |
-| 15. Optimization | Large projects, cloud sync | Performance targets are met on a mid-range laptop |
+| **15. Optimization** | Large projects, smooth 4K preview, earlier versions | **Done** |
+| Cloud sync (optional) | Projects on several devices | Decided with the project owner, because it needs accounts and a database |

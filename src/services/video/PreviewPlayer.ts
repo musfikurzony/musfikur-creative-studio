@@ -110,7 +110,17 @@ export class PreviewPlayer {
     this.painted = '';
   }
 
-  /** The canvas holds as many pixels as the screen shows, never more than the project has. */
+  /** Opens a file again, after a better one for the preview has been found or was removed. */
+  reload(assetId: string): void {
+    const source = this.sources.get(assetId);
+    if (!source) return;
+    this.sources.delete(assetId);
+    for (const [id, frames] of this.clips) if (frames.assetId === assetId) this.drop(id, frames);
+    source.then((s) => s.close()).catch(() => undefined);
+    this.painted = '';
+  }
+
+  /** The canvas holds as many pixels as the screen shows, or fewer for speed, never more than the project has. */
   resize(width: number, height: number): void {
     const { canvas } = this.project.settings;
     const scale = Math.min(1, width / canvas.width, height / canvas.height);

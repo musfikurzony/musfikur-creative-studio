@@ -45,13 +45,24 @@ function layerOf(clip: Clip, lane: readonly Clip[], time: number): Layer {
   return layer;
 }
 
+const lanes = new WeakMap<Project['clips'], Map<string, readonly Clip[]>>();
+
+/** Sorted once for each version of the timeline, not for every frame. */
+function laneOf(project: Pick<Project, 'clips' | 'tracks'>, trackId: string): readonly Clip[] {
+  let known = lanes.get(project.clips);
+  if (!known) lanes.set(project.clips, (known = new Map()));
+  let lane = known.get(trackId);
+  if (!lane) known.set(trackId, (lane = trackLane(project, trackId)));
+  return lane;
+}
+
 /** What is seen at a moment, from back to front. Text is always in front. Where neighbours overlap there is a transition, and their sounds crossfade. */
 export function layersAt(project: Pick<Project, 'clips' | 'tracks'>, time: number): Layer[] {
   return [...tracksOf(project, 'text'), ...tracksOf(project, 'video')]
     .filter((track) => !track.hidden)
     .reverse()
     .flatMap((track) => {
-      const lane = trackLane(project, track.id);
+      const lane = laneOf(project, track.id);
       return lane.filter((clip) => clip.start <= time && clipEnd(clip) > time).map((clip) => layerOf(clip, lane, time));
     });
 }

@@ -1,6 +1,9 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { clampZoom, END_SPACE, fitZoom, scrollForZoom, ZOOM_STEP } from './zoom';
 
+/** The visible part is told in steps of this many pixels, so that scrolling a little redraws nothing. */
+const SCROLL_STEP = 256;
+
 /**
  * Zoom and scroll position of the timeline, and which part of it is visible.
  * `shownSeconds` differs from the project's duration while a clip is dragged past the end.
@@ -55,8 +58,10 @@ export function useTimelineView(durationSeconds: number, shownSeconds: number) {
     viewport,
     setViewport,
     width,
-    scrollLeft,
-    onScroll: () => setScrollLeft(viewport?.scrollLeft ?? 0),
+    /** What is on screen and a little more, in pixels. */
+    visibleFrom: scrollLeft,
+    visibleTo: scrollLeft + Math.ceil(width / SCROLL_STEP + 1) * SCROLL_STEP,
+    onScroll: () => setScrollLeft(Math.floor((viewport?.scrollLeft ?? 0) / SCROLL_STEP) * SCROLL_STEP),
     zoom,
     fit,
     contentWidth,

@@ -60,3 +60,12 @@ it('keeps waveforms only for files that exist', async () => {
   await repository.remove('a');
   expect(await repository.getWaveform('a')).toBeUndefined();
 });
+
+it('keeps smaller copies only of files that are there', async () => {
+  await repository.add(sampleItem('a'), file, null);
+  await repository.saveSmallCopy('a', new Blob(['small']));
+  await repository.saveSmallCopy('gone', new Blob(['small']));
+  expect(await repository.listSmallCopies()).toEqual(['a']);
+  await repository.remove('a');
+  expect(await repository.getSmallCopy('a')).toBeUndefined();
+});

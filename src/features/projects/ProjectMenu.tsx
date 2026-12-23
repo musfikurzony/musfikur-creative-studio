@@ -1,4 +1,4 @@
-import { Archive, Copy, PencilLine, Trash2 } from 'lucide-react';
+import { Archive, Copy, History, PencilLine, Trash2 } from 'lucide-react';
 import { useRef, useState, type RefObject, type SubmitEvent } from 'react';
 import { ActionMenu } from '@/components/ui/ActionMenu';
 import { buttonClass } from '@/components/ui/buttonStyles';
@@ -8,11 +8,12 @@ import { MAX_NAME_LENGTH, projectNameSchema, type ProjectSummary } from '@/core/
 import { notify } from '@/stores/notificationStore';
 import { errorMessage } from '@/stores/errorMessage';
 import { useProjectStore } from '@/stores/projectStore';
+import { VersionsDialog } from './VersionsDialog';
 import { saveBackup } from './backupActions';
 
 /** Rename, duplicate, back up and delete. Used wherever a project is listed. */
 export function ProjectMenu({ project }: { project: ProjectSummary }) {
-  const [dialog, setDialog] = useState<'rename' | 'delete'>();
+  const [dialog, setDialog] = useState<'rename' | 'versions' | 'delete'>();
   const trigger = useRef<HTMLButtonElement>(null);
   const close = () => setDialog(undefined);
 
@@ -49,10 +50,12 @@ export function ProjectMenu({ project }: { project: ProjectSummary }) {
           { label: 'Rename', icon: PencilLine, onSelect: () => setDialog('rename') },
           { label: 'Duplicate', icon: Copy, onSelect: () => void duplicate() },
           { label: 'Save backup', icon: Archive, onSelect: () => void backUp() },
+          { label: 'Earlier versions', icon: History, onSelect: () => setDialog('versions') },
           { label: 'Delete', icon: Trash2, danger: true, onSelect: () => setDialog('delete') },
         ]}
       />
       {dialog === 'rename' && <RenameDialog project={project} onClose={close} returnFocus={trigger} />}
+      {dialog === 'versions' && <VersionsDialog project={project} onClose={close} returnFocus={trigger} />}
       {dialog === 'delete' && <DeleteDialog project={project} onClose={close} returnFocus={trigger} />}
     </>
   );
@@ -134,7 +137,7 @@ function DeleteDialog({ project, onClose, returnFocus }: DialogProps) {
       returnFocus={returnFocus}
       onOpenChange={(open) => !open && onClose()}
       title={`Delete “${project.name}”?`}
-      description="This removes the project from this device. You can’t undo it. Its media stays in the Media Library."
+      description="This removes the project from this device. You can’t undo it, and its earlier versions go too. Its media stays in the Media Library."
     >
       {error && (
         <p role="alert" className="mb-4 text-danger">

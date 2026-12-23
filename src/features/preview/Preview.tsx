@@ -12,7 +12,11 @@ import { notify } from '@/stores/notificationStore';
 import { errorMessage } from '@/stores/errorMessage';
 import { usePlaybackStore } from '@/stores/playbackStore';
 import { usePreviewStore } from '@/stores/previewStore';
+import { useSmallCopyStore } from '@/stores/smallCopyStore';
+import { useUiStore, type PreviewQuality } from '@/stores/uiStore';
 import { PlacementHandles } from './PlacementHandles';
+import { PreviewMenu } from './PreviewMenu';
+import { useSmallCopies } from './useSmallCopies';
 
 const clock = {
   getPosition: () => {
@@ -22,6 +26,8 @@ const clock = {
   // While the playhead is dragged, single frames are shown.
   isPlaying: () => usePlaybackStore.getState().status !== 'stopped' && usePlaybackStore.getState().getScrub() === undefined,
 };
+
+const SHARPNESS: Record<PreviewQuality, number> = { full: 1, half: 1 / 2, quarter: 1 / 4 };
 
 /** The picture at the playhead, in the project's shape. */
 export function Preview({ project }: { project: Project }) {
@@ -33,6 +39,11 @@ export function Preview({ project }: { project: Project }) {
   const latest = useRef({ clips, tracks, settings, luts, effects });
   const [problems, setProblems] = useState<ReadonlyMap<string, unknown>>(new Map());
   const [loadError, setLoadError] = useState<string>();
+
+  const quality = useUiStore((state) => state.previewQuality);
+  const sharpness = useRef(SHARPNESS[quality]);
+  const fit = useRef<() => void>(undefined);
+  useSmallCopies(project);
 
   const [visible, setVisible] = useState<VisiblePicture[]>([]);
   const playing = usePlaybackStore((state) => state.status !== 'stopped');
@@ -46,20 +57,35 @@ export function Preview({ project }: { project: Project }) {
   }, [clips, tracks, settings, luts, effects, draft]);
 
   useEffect(() => {
+    sharpness.current = SHARPNESS[quality];
+    fit.current?.();
+  }, [quality]);
+
+  useEffect(
+    () =>
+      useSmallCopyStore.subscribe(({ ready }, { ready: before }) => {
+        if (ready === before) return;
+        for (const id of new Set([...ready, ...before])) if (ready.has(id) !== before.has(id)) player.current?.reload(id);
+      }),
+    [],
+  );
+
+  useEffect(() => {
     const [canvas, box] = [canvasRef.current, boxRef.current];
     if (!canvas || !box) return;
     let active = true;
     const resize = () => {
-      const scale = window.devicePixelRatio || 1;
+      const scale = (window.devicePixelRatio || 1) * sharpness.current;
       player.current?.resize(box.clientWidth * scale, box.clientHeight * scale);
     };
+    fit.current = resize;
     const observer = new ResizeObserver(resize);
     observer.observe(box);
     // Loaded when a preview is first shown, because the decoder is large.
     Promise.all([import('@/services/video/PreviewPlayer'), import('./openStoredPicture'), import('./loadStoredMix')]).then(
-      ([{ PreviewPlayer }, { openStoredPicture }, { loadStoredMix }]) => {
+      ([{ PreviewPlayer }, { openForPreview }, { loadStoredMix }]) => {
         if (!active) return;
-        player.current = new PreviewPlayer(canvas, latest.current, openStoredPicture, loadStoredMix, clock, setProblems, setVisible);
+        player.current = new PreviewPlayer(canvas, latest.current, openForPreview, loadStoredMix, clock, setProblems, setVisible);
         resize();
       },
       (error: unknown) => active && setLoadError(errorMessage(error)),
@@ -126,6 +152,7 @@ export function Preview({ project }: { project: Project }) {
         <span className="mx-2 text-[12px] text-muted tabular-nums">
           {width} × {height}
         </span>
+        <PreviewMenu />
         <Tip label="Save this picture as a PNG image">
           <button type="button" aria-label="Save this picture" disabled={empty || saving} className={buttonClass('ghost', 'icon')} onClick={() => void saveStill()}>
             <Camera size={16} aria-hidden="true" />

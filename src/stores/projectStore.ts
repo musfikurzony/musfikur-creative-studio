@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import type { MediaItem } from '@/core/media/schema';
+import { share } from '@/core/project/share';
 import { addAssets, removeAsset, replaceAsset } from '@/core/project/assets';
 import { createProject, duplicateProject, uniqueName } from '@/core/project/createProject';
 import {
@@ -51,6 +52,8 @@ export interface ProjectState {
   addPicture(id: string, assetId: string, trackId: string | undefined, withSound: boolean): Promise<string | undefined>;
   /** Does nothing when there is no such step. */
   step(direction: 'undo' | 'redo'): Promise<void>;
+/** Goes back to an earlier version. */
+  restoreVersion(id: string, savedAt: number): Promise<void>;
   duplicateProject(id: string): Promise<Project>;
   /** Adds a project from a backup as a new project. Never replaces an existing one. */
   restoreProject(project: Project): Promise<Project>;
@@ -87,7 +90,9 @@ export function createProjectStore(repository: ProjectRepository) {
       }));
 
     async function change(id: string, recipe: (project: Project) => Project): Promise<Project> {
-      const project = await write(() => repository.update(id, recipe));
+      const stored = await write(() => repository.update(id, recipe));
+      const open = get().current;
+      const project = open.status === 'ready' && open.id === id ? share(open.project, stored) : stored;
       putInLibrary(project);
       const { current } = get();
       if (current.status === 'ready' && current.id === id) set({ current: { status: 'ready', id, project } });
@@ -170,7 +175,8 @@ export function createProjectStore(repository: ProjectRepository) {
       edit: (id, label, recipe) =>
         inTurn(async () => {
           let before: Project | undefined;
-          const after = await change(id, (project) => recipe((before = project)));
+          const { current } = get();
+          const after = await change(id, (project) => recipe((before = current.status === 'ready' ? share(current.project, project) : project)));
           if (before && isOpen(id)) set({ history: record(get().history, label, before, after) });
         }),
 
@@ -216,6 +222,13 @@ export function createProjectStore(repository: ProjectRepository) {
         putInLibrary(project);
         return project;
       },
+
+      restoreVersion: (id, savedAt) =>
+        inTurn(async () => {
+          putInLibrary(await write(() => repository.restoreVersion(id, savedAt)));
+          // The steps so far belong to another timeline.
+          if (isOpen(id)) await get().openProject(id);
+        }),
 
       async duplicateProject(id) {
         const copy = await write(async () => {

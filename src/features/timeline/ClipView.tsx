@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { memo, useEffect } from 'react';
 import { cx } from '@/components/ui/cx';
 import { hasSound, type Clip } from '@/core/timeline/timeline';
 import { microsToSeconds } from '@/core/time/micros';
@@ -9,17 +9,21 @@ import type { Grip } from './useClipGestures';
 import { VolumeEnvelope } from './VolumeEnvelope';
 import { WaveformCanvas } from './WaveformCanvas';
 
+export interface ClipPicture {
+  isImage: boolean;
+  aspect: number;
+}
+
 /** What the timeline shows of a file. */
 export interface ClipMedia {
   name: string;
   /** Undefined when it is only used for its sound. */
-  picture: { isImage: boolean; aspect: number } | undefined;
+  picture: ClipPicture | undefined;
 }
 
-interface Props {
+interface Props extends ClipMedia {
   /** With crossfades worked out, as from audibleClips. */
   clip: Clip;
-  media: ClipMedia;
   zoom: number;
   visibleFrom: number;
   visibleTo: number;
@@ -32,8 +36,11 @@ interface Props {
 const TITLE_HEIGHT = 24;
 /** Narrower clips have no room for handles. Zoom in to reach them. */
 const MIN_WIDTH_FOR_HANDLES = 36;
+/** Narrower clips are only a colored block. Nothing could be made out on them. */
+const MIN_WIDTH_FOR_CONTENT = 10;
 
-export function ClipView({ clip, media: { name, picture }, zoom, visibleFrom, visibleTo, height, selected, locked }: Props) {
+/** Drawn again only when something about it changes. A project can have thousands. */
+export const ClipView = memo(function ClipView({ clip, name, picture, zoom, visibleFrom, visibleTo, height, selected, locked }: Props) {
   const assetId = clip.assetId ?? '';
   const entry = useWaveformStore((state) => state.waveforms[assetId]);
   const left = microsToSeconds(clip.start) * zoom;
@@ -41,14 +48,13 @@ export function ClipView({ clip, media: { name, picture }, zoom, visibleFrom, vi
   // The part of the clip on screen, with a margin so scrolling does not reveal empty edges.
   const from = Math.max(0, visibleFrom - 200 - left);
   const to = Math.min(width, visibleTo + 200 - left);
-  const visible = to > from;
+  const visible = to > from && width >= MIN_WIDTH_FOR_CONTENT;
   const audible = hasSound(clip);
   const bodyHeight = height - TITLE_HEIGHT - 4;
   const pictureHeight = !picture ? 0 : audible ? Math.round(bodyHeight * 0.62) : bodyHeight;
   /** Drawn by the app itself, without a file. */
   const isDrawn = clip.text !== null || clip.visual !== null;
   const marks = [...new Set(clip.keys.flatMap(({ property, time }) => (property !== 'gain' && time >= 0 && time < clip.duration ? [time] : [])))];
-  const labelLeft = Math.max(0, visibleFrom - left);
 
   useEffect(() => {
     if (visible && assetId && audible) useWaveformStore.getState().load(assetId);
@@ -77,15 +83,14 @@ export function ClipView({ clip, media: { name, picture }, zoom, visibleFrom, vi
           <div
             data-grip={locked ? undefined : ('move' satisfies Grip)}
             className={cx(
-              'absolute inset-x-0 top-0 overflow-hidden rounded-t-md select-none',
+              'absolute inset-x-0 top-0 overflow-clip rounded-t-md select-none',
               isDrawn ? 'bg-visual/20' : picture ? 'bg-video/20' : 'bg-audio/20',
               locked ? 'pointer-events-none' : 'cursor-grab touch-none active:cursor-grabbing',
             )}
             style={{ height: TITLE_HEIGHT }}
           >
             <span
-              className="absolute top-0 truncate px-2 text-[12px] leading-6"
-              style={{ left: labelLeft, maxWidth: Math.max(0, Math.min(width, visibleTo - left) - labelLeft) }}
+              className="sticky left-0 block w-fit max-w-[min(100%,90vw)] truncate px-2 text-[12px] leading-6"
             >
               {clip.reversed && '◀ '}
               {name}
@@ -130,7 +135,7 @@ export function ClipView({ clip, media: { name, picture }, zoom, visibleFrom, vi
       )}
     </div>
   );
-}
+});
 
 // Handles are for pointers only. The Clip panel offers the same with fields that work from a keyboard.
 function TrimHandle({ grip, selected }: { grip: Grip; selected: boolean }) {

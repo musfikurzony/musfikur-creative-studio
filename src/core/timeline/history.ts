@@ -32,7 +32,7 @@ export class HistoryMismatchError extends EditError {
 const timelineOf = (project: Project): Timeline =>
   Object.fromEntries(TIMELINE_KEYS.map((key) => [key, project[key]])) as Timeline;
 
-const isSame = (a: Timeline, b: Timeline) => JSON.stringify(timelineOf(a as Project)) === JSON.stringify(timelineOf(b as Project));
+const isSame = (a: Timeline, b: Timeline) => TIMELINE_KEYS.every((key) => a[key] === b[key] || JSON.stringify(a[key]) === JSON.stringify(b[key]));
 
 /** Adds a finished edit. An edit that changed nothing is not worth a step. */
 export function record(history: History, label: string, before: Project, after: Project): History {

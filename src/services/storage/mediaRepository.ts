@@ -15,10 +15,16 @@ export interface MediaRepository {
   getWaveform(id: string): Promise<WaveformData | undefined>;
   /** Ignored when the file has been deleted in the meantime. */
   saveWaveform(id: string, waveform: WaveformData): Promise<void>;
+  /** The files that have a smaller copy for the preview. */
+  listSmallCopies(): Promise<string[]>;
+  getSmallCopy(id: string): Promise<Blob | undefined>;
+  /** Ignored when the file has been deleted in the meantime. */
+  saveSmallCopy(id: string, copy: Blob): Promise<void>;
+  removeSmallCopies(): Promise<void>;
   remove(id: string): Promise<void>;
 }
 
-const STORES = ['media', 'mediaFiles', 'thumbnails', 'waveforms'] as const;
+const STORES = ['media', 'mediaFiles', 'thumbnails', 'waveforms', 'smallCopies'] as const;
 
 export function createIndexedDbMediaRepository({ run }: StudioDatabase): MediaRepository {
   return {
@@ -72,6 +78,17 @@ export function createIndexedDbMediaRepository({ run }: StudioDatabase): MediaRe
       run(async (db) => {
         const tx = db.transaction(['media', 'waveforms'], 'readwrite');
         if (await tx.objectStore('media').getKey(id)) await tx.objectStore('waveforms').put(waveform, id);
+        await tx.done;
+      }),
+
+    listSmallCopies: () => run((db) => db.getAllKeys('smallCopies')),
+    getSmallCopy: (id) => run((db) => db.get('smallCopies', id)),
+    removeSmallCopies: () => run((db) => db.clear('smallCopies')),
+
+    saveSmallCopy: (id, copy) =>
+      run(async (db) => {
+        const tx = db.transaction(['media', 'smallCopies'], 'readwrite');
+        if (await tx.objectStore('media').getKey(id)) await tx.objectStore('smallCopies').put(copy, id);
         await tx.done;
       }),
 

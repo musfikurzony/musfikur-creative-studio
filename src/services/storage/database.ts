@@ -2,7 +2,7 @@ import { openDB, type DBSchema, type IDBPDatabase } from 'idb';
 import { toStorageError } from './errors';
 
 /** Raise when adding object stores. This is separate from the project's own schemaVersion. */
-const DB_VERSION = 3;
+const DB_VERSION = 4;
 
 // Metadata is typed as unknown on purpose: it may come from an older version of the app.
 interface StudioSchema extends DBSchema {
@@ -13,6 +13,10 @@ interface StudioSchema extends DBSchema {
   thumbnails: { key: string; value: Blob };
   /** Can be worked out again from the file, so losing one is harmless. */
   waveforms: { key: string; value: unknown };
+  /** Smaller videos for the preview. They can be made again too. */
+  smallCopies: { key: string; value: Blob };
+  /** Projects as they were before, by project and time. */
+  versions: { key: [projectId: string, savedAt: number]; value: unknown };
 }
 
 export interface StudioDatabase {
@@ -34,6 +38,10 @@ export function createDatabase(name = 'musfikur-creative-studio'): StudioDatabas
           db.createObjectStore('thumbnails');
         }
         if (oldVersion < 3) db.createObjectStore('waveforms');
+        if (oldVersion < 4) {
+          db.createObjectStore('smallCopies');
+          db.createObjectStore('versions');
+        }
       },
       // Another tab wants to upgrade: step aside and reconnect on next use.
       blocking(_current, _blocked, event) {

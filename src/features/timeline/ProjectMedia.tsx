@@ -11,6 +11,7 @@ import { addToEnd, DRAGGED_ASSET, hasSound } from './addFiles';
 import { applyEdit } from './editCommands';
 import { usePlaybackStore } from '@/stores/playbackStore';
 import { useEditorStore } from '@/stores/editorStore';
+import { useSmallCopyStore } from '@/stores/smallCopyStore';
 import { useMediaStore } from '@/stores/mediaStore';
 
 const ICONS = { audio: AudioLines, video: Film, image: Image };
@@ -26,6 +27,7 @@ interface Props {
 export function ProjectMedia({ project, soundOnly }: Props) {
   const { items, importing, status, load } = useMediaStore();
   const picker = useRef<HTMLInputElement>(null);
+  const copying = useSmallCopyStore((state) => state.working);
   const files = soundOnly
     ? project.assets.filter(({ id, kind }) => kind === 'audio' || (kind === 'video' && items.find((item) => item.id === id)?.audioCodec !== null))
     : project.assets;
@@ -84,6 +86,11 @@ export function ProjectMedia({ project, soundOnly }: Props) {
                       {name}
                     </span>
                     {duration !== null && <span className="block text-[12px] text-muted tabular-nums">{formatDuration(duration)}</span>}
+                    {copying?.id === id && !soundOnly && (
+                      <span className="block text-[12px] text-muted tabular-nums" title="For a smooth preview. Exports use the original.">
+                        Smaller copy {Math.round(copying.progress * 100)}%
+                      </span>
+                    )}
                   </span>
                   <Tip label="Add at the playhead, on a track with room">
                     <button type="button" aria-label={`Add ${name} at the playhead`} className={buttonClass('ghost', 'icon')} onClick={() => void addAtPlayhead(asset)}>

@@ -216,6 +216,21 @@ because the model invents words for them.
 **A paid service could be added** by replacing a function in `services/ai/requests.ts`. It must go through a Pages Function that holds the
 key as a secret and checks who is asking. A key must never be in the frontend.
 
+## Large projects
+
+**Storage gives new objects each time, so what did not change is swapped for the old ones** (`core/project/share.ts`). Components can then tell
+by comparing references that a clip is the same, and steps that can be undone share everything but the difference.
+
+**Only clips near the visible part of the timeline exist on the page** (`features/timeline/TrackRow.tsx`), sideways and by track. The scroll
+position is passed on in steps of 256 pixels, so that most scrolling needs no work at all.
+
+**The preview may use a smaller copy of a video** (`stores/smallCopyStore.ts`). It has the same frame times and pretends to be of the original's
+size (`services/video/resized.ts`), so nothing else has to know. Saved pictures and exports open the original. Copies are a cache: they are
+not part of backups and can be deleted at any time.
+
+**Versions are kept in the same transaction as the change that follows them** (`indexedDbProjectRepository.ts`), as the record was stored. A
+version is due ten minutes after the last one, or when the change comes after a pause of ten minutes. Media is not copied.
+
 ## Changes from the original specification
 
 | Specification | Now | Reason |

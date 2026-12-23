@@ -31,7 +31,7 @@ export function serveJob<Input, Result>(work: Work<Input, Result>): void {
 export function runJob<Input, Result>(
   worker: Worker,
   input: Input,
-  { onProgress, signal, fallback }: { onProgress: Report; signal: AbortSignal; fallback(): Promise<Work<Input, Result>> },
+  { onProgress, signal, fallback, transfer = [] }: { onProgress: Report; signal: AbortSignal; fallback(): Promise<Work<Input, Result>>; transfer?: Transferable[] },
 ): Promise<Result> {
   return new Promise((resolve, reject) => {
     const stop = () => {
@@ -61,6 +61,6 @@ export function runJob<Input, Result>(
       worker.terminate();
       reject(new Error('The work stopped unexpectedly. Reload the page and try again.'));
     };
-    worker.postMessage(input);
+    worker.postMessage(input, transfer);
   });
 }

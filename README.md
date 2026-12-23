@@ -3,7 +3,7 @@
 Create. Edit. Visualize.
 
 A browser-based audio and video editor, built one tested milestone at a time.
-**Current release: 0.14.0, Phase 14, AI Studio.** You can create projects, import media, record, add effects, and cut, arrange, fade, mix and export audio on
+**Current release: 0.15.0, Phase 15, optimization.** You can create projects, import media, record, add effects, and cut, arrange, fade, mix and export audio on
 several tracks with undo. Videos and images can be put on the timeline and watched in sync with the sound, and cropped, moved, resized, turned and frozen, with titles, subtitles, transitions, color effects and movement. Music can follow the picture and get quieter under speech. Projects can be exported as MP4 or WebM up to 4K. Optional AI helpers write subtitles, remove pauses and backgrounds, and more, all on the user's own device.
 See [FEATURES.md](FEATURES.md) for what works today and [ROADMAP.md](ROADMAP.md) for what comes next.
 
