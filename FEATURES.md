@@ -97,6 +97,8 @@ Status: **Done** means built and tested. **Planned** means not built.
 | Feature | Notes |
 |---|---|
 | Video and images on the timeline | Several video tracks in front of each other. Move, trim, split, join, copy, delete, reverse, speed and undo work as for sound |
+| Adding files | Drop them on a track, on the preview or on the list, from the computer or from the list. Buttons do the same |
+| Layers | Text, video and audio each have their place on the timeline from the start. Add as many tracks as needed |
 | Preview | Follows the sound, while playing, jumping and dragging the playhead. Frame by frame, and full screen |
 | Pictures on clips | Made in the background, only for what is on screen |
 | Sound of videos | Stays with its picture. Detach it to edit it by itself, switch it off, or use only the sound in Audio Studio |

@@ -27,7 +27,7 @@ export function ExportResults({ items, busy }: { items: ExportItem[]; busy: bool
         )}
       </div>
       {items.length === 0 && <p className="text-muted">Your exported files show here. You can keep working in another workspace during an export.</p>}
-      <ul className="grid gap-2">
+      <ul className="grid grid-cols-1 gap-2">
         {items.map((item) => (
           <Result key={item.id} item={item} isQueue={items.length > 1} />
         ))}

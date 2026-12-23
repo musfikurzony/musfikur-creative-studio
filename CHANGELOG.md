@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.13.1 (2026-12-23)
+
+- Fixed: a file with a long name pushed its buttons out of the Tools panel, so it could not be added to the timeline
+- Fixed: dragging a picture in the preview could stop at once when text on the page was selected
+- Files can be dropped straight onto the timeline or the preview, from the computer or from the list
+- The timeline always shows a place for text, pictures and sound, also when it is empty
+- Files in the Media Library have an “Add to timeline” button
+- Text tracks can be added by hand
+- The version number and credit are shown on every page, and an open page tells when a newer version is online
+
 ## 0.13.0 (2026-12-23), Phase 13: video export
 
 - Export projects as MP4 or WebM, from 480p to 4K, whole or in part

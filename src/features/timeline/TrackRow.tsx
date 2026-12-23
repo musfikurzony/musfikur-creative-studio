@@ -7,7 +7,7 @@ import { useEditorStore } from '@/stores/editorStore';
 import { ClipView, type ClipMedia } from './ClipView';
 
 /** With more than one track, clips are lower so that several fit on the screen. */
-const CLIP_HEIGHT = { alone: 136, shared: 92, text: 44 };
+const CLIP_HEIGHT = { alone: 136, shared: 68, text: 44 };
 
 interface Props {
   track: Track;

@@ -114,7 +114,7 @@ for (const [format, extension, most] of [['MP3', 'mp3', 0.01], ['FLAC', 'flac', 
 
 test('every track as its own file, and a file goes back into the project', async ({ page }) => {
   await openAudioStudio(page, [wavFile('low.wav', 2, 48000, sine(200, 0.3)), wavFile('high.wav', 1, 48000, sine(900, 0.2))], ['low.wav']);
-  await button(page, 'Add track').click();
+  await button(page, 'Add audio track').click();
   await expect(page.getByTestId('lane')).toHaveCount(2);
   await button(page, 'Add high.wav to timeline').click();
   await expect(clips(page)).toHaveCount(2);

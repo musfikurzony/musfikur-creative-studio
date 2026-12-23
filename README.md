@@ -98,3 +98,9 @@ with the project and its media. *Open backup* restores it here or on another com
 - [ARCHITECTURE.md](ARCHITECTURE.md): how the code is organized, and why
 - [CHANGELOG.md](CHANGELOG.md): what changed in each release
 - [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md): open-source licenses
+
+## Credits
+
+Designed and owned by Musfikur Rahman. © 2026 Musfikur Rahman. All rights reserved.
+
+The open-source parts the app uses keep their own licenses, listed in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).

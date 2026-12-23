@@ -1,13 +1,19 @@
+import type { MediaItem } from '@/core/media/schema';
 import { notify } from '@/stores/notificationStore';
 import { protectStorage, useMediaStore } from '@/stores/mediaStore';
 import { useProjectStore } from '@/stores/projectStore';
 
-/** Imports files into the library and, when a project is open, into that project as well. */
-export async function importMedia(files: readonly File[], projectId: string | undefined): Promise<void> {
+/** Imports files into the library and, when a project is open, into that project as well. `onAdded` runs after each file. */
+export async function importMedia(files: readonly File[], projectId: string | undefined, onAdded?: (item: MediaItem) => Promise<void>): Promise<void> {
   void protectStorage();
   await useMediaStore
     .getState()
-    .importFiles(files, projectId ? (item) => useProjectStore.getState().addMedia(projectId, [item]) : undefined);
+    .importFiles(files, projectId
+      ? async (item) => {
+          await useProjectStore.getState().addMedia(projectId, [item]);
+          await onAdded?.(item);
+        }
+      : undefined);
 }
 
 /** Imports a file and uses it wherever the project used a missing one. */

@@ -14,7 +14,7 @@ const box = async (locator: Locator) => {
 async function openMix(page: Page) {
   await listen(page);
   await openAudioStudio(page, [wavFile('quiet.wav', 20, 44100, sine(300, 0.1)), wavFile('loud.wav', 20, 48000, sine(900, 0.4))], ['quiet.wav']);
-  await button(page, 'Add track').click();
+  await button(page, 'Add audio track').click();
   await expect(lanes(page)).toHaveCount(2);
   await page.getByRole('button', { name: 'Add loud.wav to timeline' }).click();
   await expect(lanes(page).nth(1).locator('[data-clip-id]')).toHaveCount(1);

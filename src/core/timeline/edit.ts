@@ -149,6 +149,18 @@ export function placeAt(source: Project, assetId: string, playhead: Micros, trac
   return kind === 'audio' ? placeFreely(source, kind, clip, chosen, ...tracks) : placeInFront(source, clip, trackId);
 }
 
+/** Puts a file where it was dropped: on that track if it fits there, otherwise on another with room or a new one. */
+export function dropAt(source: Project, assetId: string, start: number, trackId: string | undefined, options: { soundOnly: boolean; withSound: boolean }): EditResult {
+  const time = micros(Math.max(0, start));
+  const placed = placeAt(source, assetId, time, trackId, options);
+  const clip = placed.project.clips.find((c) => c.id === placed.selectClip);
+  const target = source.tracks.find((track) => track.id === trackId);
+  // The user chose the track, even if another one covers the picture there.
+  if (!clip || !target || target.locked || clip.trackId === target.id || target.kind !== placed.project.tracks.find((t) => t.id === clip.trackId)?.kind) return placed;
+  const isFree = !trackLane(source, target.id).some((c) => c.start < clipEnd(clip) && clipEnd(c) > time);
+  return isFree ? { ...placeFreely(source, target.kind, clip, target) } : placed;
+}
+
 /** Puts a picture on a track where nothing covers it. */
 export function placeInFront(source: Project, clip: Omit<Clip, 'id' | 'trackId'>, trackId?: string): EditResult {
   const tracks = tracksOf(source, 'video');

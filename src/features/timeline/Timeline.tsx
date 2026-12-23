@@ -16,15 +16,20 @@ import { audibleClipsOf } from './audible';
 import { applyEdit } from './editCommands';
 import type { ClipMedia } from './ClipView';
 import { filmstrip } from './filmstrips';
+import { EmptyLane } from './EmptyLane';
 import { TrackHeader } from './TrackHeader';
 import { TrackRow } from './TrackRow';
 import { TransportBar } from './TransportBar';
 import { useClipGestures } from './useClipGestures';
+import { useMediaDrop } from './useMediaDrop';
 import { useTimelineKeys } from './useTimelineKeys';
 import { useTimelineView } from './useTimelineView';
 
-/** The project's timeline with its playback controls. `empty` is shown while there are no clips. */
-export function Timeline({ project, empty }: { project: Project; empty: ReactNode }) {
+/** From front to back, then sound. A kind without a track still has its place, so that it is clear where files go. */
+const KINDS: readonly TrackKind[] = ['text', 'video', 'audio'];
+
+/** The project's timeline with its playback controls. `empty` is shown while there are no clips, and `soundOnly` leaves pictures out. */
+export function Timeline({ project, empty, soundOnly }: { project: Project; empty: ReactNode; soundOnly: boolean }) {
   const { clips, tracks, effects, assets, id: projectId } = project;
   const duration = timelineDuration(project);
   const [draftDuration, setDraftDuration] = useState(duration);
@@ -40,6 +45,7 @@ export function Timeline({ project, empty }: { project: Project; empty: ReactNod
   const { draft, handlers, wasDragged } = useClipGestures({ project, zoom, viewport, onDragStart: view.holdZoom, trackAt });
   const [dropTarget, setDropTarget] = useState<string>();
   const lanes = shownTracks(project);
+  const drop = useMediaDrop({ project, zoom, viewport, soundOnly, trackAt });
   const activeTrackId = useEditorStore((state) => findTrack(project, state.trackId)?.id);
   const anySolo = lanes.some((track) => track.kind !== 'text' && track.solo);
   const shown = audibleClipsOf(draft ?? project);
@@ -202,45 +208,46 @@ export function Timeline({ project, empty }: { project: Project; empty: ReactNod
   return (
     <section aria-label="Timeline" className="flex h-full flex-col bg-surface">
       <TransportBar project={project} duration={duration} clockRef={clock} onStart={() => seek(0)} onSetEdge={setEdge} view={view} />
-      {clips.length === 0 && lanes.length < 2 ? (
-        <div className="grid flex-1 place-items-center overflow-y-auto">{empty}</div>
-      ) : (
-        <div
-          ref={view.setViewport}
-          data-testid="timeline-viewport"
-          className="relative min-h-0 flex-1 overflow-auto"
-          onScroll={view.onScroll}
-        >
-          <div className="relative min-h-full" style={{ width: view.contentWidth }}>
-            <div
-              ref={slider}
-              role="slider"
-              tabIndex={0}
-              aria-label="Playhead"
-              aria-valuemin={0}
-              aria-valuemax={Math.round(duration / 1000)}
-              aria-valuenow={0}
-              className="sticky top-0 z-10 h-7 cursor-col-resize touch-none border-b border-line bg-raised -outline-offset-2 select-none"
-              {...scrubbing}
-            >
-              {ticks.map(({ seconds, label }) => (
-                <span
-                  key={seconds}
-                  className="absolute inset-y-0 border-l border-line-strong pl-1.5 text-[11px] leading-7 text-muted tabular-nums"
-                  style={{ left: seconds * zoom, width: step * zoom }}
-                >
-                  {label}
-                </span>
-              ))}
-            </div>
-            {lanes.map((track) => (
+      <div
+        ref={view.setViewport}
+        data-testid="timeline-viewport"
+        className="relative min-h-0 flex-1 overflow-auto"
+        onScroll={view.onScroll}
+        {...drop.handlers}
+      >
+        <div className="relative min-h-full" style={{ width: view.contentWidth }}>
+          <div
+            ref={slider}
+            role="slider"
+            tabIndex={0}
+            aria-label="Playhead"
+            aria-valuemin={0}
+            aria-valuemax={Math.round(duration / 1000)}
+            aria-valuenow={0}
+            className="sticky top-0 z-10 h-7 cursor-col-resize touch-none border-b border-line bg-raised -outline-offset-2 select-none"
+            {...scrubbing}
+          >
+            {ticks.map(({ seconds, label }) => (
+              <span
+                key={seconds}
+                className="absolute inset-y-0 border-l border-line-strong pl-1.5 text-[11px] leading-7 text-muted tabular-nums"
+                style={{ left: seconds * zoom, width: step * zoom }}
+              >
+                {label}
+              </span>
+            ))}
+          </div>
+          {KINDS.map((kind) => {
+            const ofKind = lanes.filter((track) => track.kind === kind);
+            if (ofKind.length === 0) return (!soundOnly || kind === 'audio') && <EmptyLane key={kind} kind={kind} isDropTarget={drop.spot?.kind === kind} />;
+            return ofKind.map((track) => (
               <TrackRow
                 key={track.id}
                 track={track}
-                alone={lanes.length === 1}
+                alone={soundOnly && lanes.length === 1}
                 active={track.id === activeTrackId}
                 dimmed={track.kind !== 'audio' ? track.hidden : track.muted || (anySolo && !track.solo)}
-                isDropTarget={track.id === dropTarget}
+                isDropTarget={track.id === dropTarget || track.id === drop.spot?.trackId}
                 header={
                   <TrackHeader
                     project={project}
@@ -257,24 +264,36 @@ export function Timeline({ project, empty }: { project: Project; empty: ReactNod
                 onClick={(event) => onLaneClick(event, track.id)}
                 handlers={handlers}
               />
-            ))}
-            <div className="sticky left-2 my-2 inline-flex gap-1">
-              <button type="button" className={buttonClass('ghost', 'md', 'h-8 px-2')} onClick={() => add('audio')}>
-                <Plus size={15} aria-hidden="true" /> Add track
-              </button>
-              <button type="button" className={buttonClass('ghost', 'md', 'h-8 px-2')} onClick={() => add('video')}>
-                <Plus size={15} aria-hidden="true" /> Add video track
-              </button>
-            </div>
-            <div
-              ref={playhead}
-              aria-hidden="true"
-              data-testid="playhead"
-              className="pointer-events-none absolute inset-y-0 left-0 z-20 w-0 before:absolute before:inset-y-0 before:-left-px before:w-0.5 before:bg-ink after:sticky after:top-0 after:block after:size-3 after:-translate-x-1/2 after:rounded-b-full after:bg-ink"
-            />
+            ));
+          })}
+          {clips.length === 0 && <div className="sticky left-0" style={{ width: width || '100%' }}>{empty}</div>}
+          <div className="sticky left-2 my-2 inline-flex gap-1">
+            <button type="button" className={buttonClass('ghost', 'md', 'h-8 px-2')} onClick={() => add('audio')}>
+              <Plus size={15} aria-hidden="true" /> Add audio track
+            </button>
+            <button type="button" className={buttonClass('ghost', 'md', 'h-8 px-2')} onClick={() => add('video')}>
+              <Plus size={15} aria-hidden="true" /> Add video track
+            </button>
+            <button type="button" className={buttonClass('ghost', 'md', 'h-8 px-2')} onClick={() => add('text')}>
+              <Plus size={15} aria-hidden="true" /> Add text track
+            </button>
           </div>
+          {drop.spot && (
+            <div
+              aria-hidden="true"
+              data-testid="drop-line"
+              className="pointer-events-none absolute inset-y-0 z-20 w-0.5 bg-video"
+              style={{ left: microsToSeconds(micros(drop.spot.start)) * zoom }}
+            />
+          )}
+          <div
+            ref={playhead}
+            aria-hidden="true"
+            data-testid="playhead"
+            className="pointer-events-none absolute inset-y-0 left-0 z-20 w-0 before:absolute before:inset-y-0 before:-left-px before:w-0.5 before:bg-ink after:sticky after:top-0 after:block after:size-3 after:-translate-x-1/2 after:rounded-b-full after:bg-ink"
+          />
         </div>
-      )}
+      </div>
     </section>
   );
 }

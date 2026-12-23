@@ -166,7 +166,7 @@ function BrowserSupport() {
       </p>
       <details className="mt-2 text-[13px]" open={missing.length > 0}>
         <summary className="cursor-pointer text-muted hover:text-ink">Feature check</summary>
-        <ul className="mt-2 grid gap-1.5">
+        <ul className="mt-2 grid grid-cols-1 gap-1.5">
           {capabilities.map(({ label, neededFor, supported }) => (
             <li key={label} className="flex items-center gap-2">
               {supported ? (

@@ -1,15 +1,16 @@
 import { Import, Search } from 'lucide-react';
-import { useEffect, useRef, useState, type DragEvent } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { buttonClass } from '@/components/ui/buttonStyles';
 import { cx } from '@/components/ui/cx';
 import { StateMessage } from '@/components/ui/StateMessage';
 import { mediaKinds, type MediaItem, type MediaKind } from '@/core/media/schema';
 import type { Project } from '@/core/project/schema';
 import { useMediaStore } from '@/stores/mediaStore';
-import { droppedFiles, importMedia } from './importMedia';
+import { importMedia } from './importMedia';
 import { ImportStatus } from './ImportStatus';
 import { MediaCard, MissingMediaCard } from './MediaCard';
 import { StorageMeter } from './StorageMeter';
+import { useFileDrop } from './useFileDrop';
 
 // Only a hint for the file picker. Every file is checked by its content.
 const ACCEPT = 'audio/*,video/*,image/png,image/jpeg,image/webp,image/gif,image/avif,.mp3,.wav,.flac,.ogg,.m4a,.mp4,.mov,.webm,.mkv';
@@ -190,43 +191,4 @@ export function MediaLibraryPage({ project }: { project: Project | undefined }) 
       )}
     </div>
   );
-}
-
-function useFileDrop(onFiles: (files: File[]) => void) {
-  // Counts nested enter and leave events, which fire for every child element.
-  const depth = useRef(0);
-  const [dragging, setDragging] = useState(false);
-  const hasFiles = (event: DragEvent) => event.dataTransfer.types.includes('Files');
-
-  return {
-    dragging,
-    dropProps: {
-      onDragEnter(event: DragEvent) {
-        if (!hasFiles(event)) return;
-        event.preventDefault();
-        depth.current += 1;
-        setDragging(true);
-      },
-      onDragOver(event: DragEvent) {
-        if (!hasFiles(event)) return;
-        event.preventDefault();
-        event.dataTransfer.dropEffect = 'copy';
-      },
-      onDragLeave(event: DragEvent) {
-        if (!hasFiles(event)) return;
-        depth.current -= 1;
-        if (depth.current <= 0) {
-          depth.current = 0;
-          setDragging(false);
-        }
-      },
-      onDrop(event: DragEvent) {
-        if (!hasFiles(event)) return;
-        event.preventDefault();
-        depth.current = 0;
-        setDragging(false);
-        onFiles(droppedFiles(event.dataTransfer));
-      },
-    },
-  };
 }

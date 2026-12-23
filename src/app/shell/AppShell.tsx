@@ -2,6 +2,7 @@ import { Tooltip } from 'radix-ui';
 import { useEffect, useRef } from 'react';
 import { Outlet, useLocation, useNavigation, useParams } from 'react-router';
 import { useProjectStore } from '@/stores/projectStore';
+import { Credits } from './Credits';
 import { Toasts } from './Toasts';
 import { TopBar } from './TopBar';
 import { MobileWorkspaceNav } from './WorkspaceNav';
@@ -36,7 +37,9 @@ export function AppShell() {
         <TopBar />
         <main ref={main} id="main" tabIndex={-1} aria-busy={navigating} className="min-h-0 flex-1 overflow-y-auto outline-none">
           <Outlet />
+          <Credits className="flex py-3 lg:hidden" />
         </main>
+        <Credits className="hidden h-7 lg:flex" />
         <MobileWorkspaceNav />
       </div>
       <Toasts />

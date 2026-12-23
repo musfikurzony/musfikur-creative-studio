@@ -1,4 +1,4 @@
-import { copyFile } from 'node:fs/promises';
+import { copyFile, readFile, writeFile } from 'node:fs/promises';
 import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import type { Plugin } from 'vite';
@@ -18,8 +18,18 @@ const pagesCopies = (): Plugin => ({
   },
 });
 
+const { version } = JSON.parse(await readFile('package.json', 'utf8')) as { version: string };
+
+/** Lets an open page find out that a newer version is online. */
+const versionFile = (): Plugin => ({
+  name: 'version-file',
+  apply: 'build',
+  closeBundle: () => writeFile('dist/version.json', JSON.stringify({ version })),
+});
+
 export default defineConfig({
-  plugins: [react(), tailwindcss(), pagesCopies()],
+  define: { __APP_VERSION__: JSON.stringify(version) },
+  plugins: [react(), tailwindcss(), pagesCopies(), versionFile()],
   resolve: { alias: { '@': new URL('./src', import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1') } },
   // React, the router and zod load up front. Screens are split into their own files.
   build: { chunkSizeWarningLimit: 600 },

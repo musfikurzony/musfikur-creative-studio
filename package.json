@@ -1,8 +1,9 @@
 {
   "name": "musfikur-creative-studio",
   "private": true,
-  "version": "0.13.0",
+  "version": "0.13.1",
   "description": "Browser-based audio and video editing platform. Create. Edit. Visualize.",
+  "author": "Musfikur Rahman",
   "type": "module",
   "engines": {
     "node": ">=22.22.0"

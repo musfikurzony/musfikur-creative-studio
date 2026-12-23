@@ -121,7 +121,9 @@ export function PlacementHandles({ projectId, canvas, clips, lockedTracks, visib
   return (
     <div
       ref={area}
-      className="absolute inset-0"
+      className="absolute inset-0 select-none"
+      // Selected text would make the browser drag that instead.
+      onDragStart={(event) => event.preventDefault()}
       onClick={(event) => {
         const dragged = wasDragged.current;
         wasDragged.current = false;

@@ -47,7 +47,7 @@ export function EffectsPanel({ project }: { project: Project }) {
         ))}
       </div>
       {effects.length === 0 && <p className="text-[13px] text-muted">No effects yet. They run from top to bottom, and you hear changes while playing.</p>}
-      <ul className="grid gap-2">
+      <ul className="grid grid-cols-1 gap-2">
         {effects.map((effect, index) => (
           <EffectCard key={effect.id} project={project} effect={effect} isFirst={index === 0} isLast={index === effects.length - 1} />
         ))}

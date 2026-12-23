@@ -16,8 +16,11 @@ import { Tip } from '@/components/ui/Tip';
 import type { Project } from '@/core/project/schema';
 import { EffectsPanel } from '@/features/effects/EffectsPanel';
 import { Preview } from '@/features/preview/Preview';
+import { importMedia } from '@/features/media/importMedia';
+import { useFileDrop } from '@/features/media/useFileDrop';
 import { RecordPanel } from '@/features/recording/RecordPanel';
 import { TextTools } from '@/features/text/TextTools';
+import { dropFiles } from '@/features/timeline/addFiles';
 import { DuckPanel } from '@/features/timeline/DuckPanel';
 import { ClipProperties } from '@/features/timeline/ClipProperties';
 import { EditTools } from '@/features/timeline/EditTools';
@@ -41,7 +44,19 @@ const hasPicture = ({ id }: Workspace) => id === 'video' || id === 'visualizer';
 
 /** Tools, stage, properties and timeline. Resizable on large screens, stacked on small ones. */
 export function EditorLayout(props: Props) {
-  return useMediaQuery('(min-width: 1024px)') ? <DesktopEditor {...props} /> : <StackedEditor {...props} />;
+  const { workspace, project } = props;
+  const isLarge = useMediaQuery('(min-width: 1024px)');
+  // The timeline takes files itself. Those dropped on the list of files stay there, and all others go to the end.
+  const { dropProps } = useFileDrop((files, event) => {
+    if (!project) return;
+    if ((event.target as HTMLElement).closest('[data-tools]')) void importMedia(files, project.id);
+    else void dropFiles(project.id, files, undefined, workspace.id === 'audio');
+  });
+  return (
+    <div className="h-full" {...dropProps}>
+      {isLarge ? <DesktopEditor {...props} /> : <StackedEditor {...props} />}
+    </div>
+  );
 }
 
 function DesktopEditor({ workspace, project }: Props) {
@@ -134,7 +149,7 @@ function DesktopEditor({ workspace, project }: Props) {
             panelRef={bottom}
             onResize={track('bottom', bottom)}
             collapsible
-            defaultSize="34%"
+            defaultSize="42%"
             minSize={110}
             maxSize="65%"
           >
@@ -160,7 +175,7 @@ function StackedEditor({ workspace, project }: Props) {
         <TimelineArea workspace={workspace} project={project} />
       </div>
       <div className="grid gap-8 p-4 sm:grid-cols-2">
-        <section>
+        <section data-tools className="min-w-0">
           <h2 className="mb-3 font-semibold">Tools</h2>
           <Tools workspace={workspace} project={project} />
         </section>
@@ -246,18 +261,19 @@ function TimelineArea({ workspace, project }: Props) {
     <Timeline
       key={project.id}
       project={project}
+      soundOnly={workspace.id === 'audio'}
       empty={
         workspace.id === 'video' ? (
           <StateMessage title="Nothing on the timeline yet">
-            <p>Import videos, images or audio in the Tools section, then press + next to a file to place it here.</p>
+            <p>Drop videos, images or audio here, straight from your computer. You can also import them under Tools and press + next to a file.</p>
           </StateMessage>
         ) : workspace.id === 'audio' ? (
           <StateMessage title="Nothing on the timeline yet">
-            <p>Import audio in the Tools section, then press + next to a file to place it here.</p>
+            <p>Drop audio here, straight from your computer. You can also import it under Tools and press + next to a file.</p>
           </StateMessage>
         ) : (
           <StateMessage title="Nothing on the timeline yet">
-            <p>Import a song in the Tools section and press + next to it. Then choose a design.</p>
+            <p>Drop a song here, or import it under Tools and press + next to it. Then choose a design.</p>
           </StateMessage>
         )
       }
@@ -286,7 +302,7 @@ function Stage({ workspace, project }: Props) {
 
 function PanelBody({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <section className="h-full overflow-y-auto bg-surface">
+    <section data-tools className="h-full overflow-y-auto bg-surface">
       <h2 className="sticky top-0 bg-surface px-4 pt-3 pb-2 font-semibold">{title}</h2>
       <div className="px-4 pb-5">{children}</div>
     </section>

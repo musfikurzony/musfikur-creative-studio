@@ -1,8 +1,12 @@
-import { FolderMinus, FolderPlus, Info, Replace, Trash2, TriangleAlert } from 'lucide-react';
+import { FolderMinus, FolderPlus, Info, Plus, Replace, Trash2, TriangleAlert } from 'lucide-react';
 import { useRef, useState, type ReactNode } from 'react';
+import { useNavigate } from 'react-router';
 import { ActionMenu, type MenuAction } from '@/components/ui/ActionMenu';
+import { buttonClass } from '@/components/ui/buttonStyles';
 import type { MediaItem } from '@/core/media/schema';
 import type { Project } from '@/core/project/schema';
+import { addToEnd } from '@/features/timeline/addFiles';
+import { workspacePath } from '@/features/workspaces/registry';
 import { errorMessage } from '@/stores/errorMessage';
 import { notify } from '@/stores/notificationStore';
 import { useProjectStore } from '@/stores/projectStore';
@@ -30,6 +34,7 @@ const removeFrom = (project: Project, assetId: string): MenuAction => ({
 export function MediaCard({ item, project }: { item: MediaItem; project: Project | undefined }) {
   const [dialog, setDialog] = useState<'details' | 'delete'>();
   const menu = useRef<HTMLButtonElement>(null);
+  const navigate = useNavigate();
   const close = () => setDialog(undefined);
   const inProject = project?.assets.some((asset) => asset.id === item.id);
 
@@ -44,6 +49,13 @@ export function MediaCard({ item, project }: { item: MediaItem; project: Project
     });
   }
   actions.push({ label: 'Delete', icon: Trash2, danger: true, onSelect: () => setDialog('delete') });
+
+  const putOnTimeline = async () => {
+    if (!project) return;
+    if (!inProject) await changeProject(useProjectStore.getState().addMedia(project.id, [item]), 'The file wasn’t added to the project');
+    // There the user sees it and can go on.
+    if (await addToEnd(project.id, item, false)) await navigate(workspacePath(item.kind === 'audio' ? 'audio' : 'video', project.id));
+  };
 
   return (
     <Card
@@ -60,6 +72,11 @@ export function MediaCard({ item, project }: { item: MediaItem; project: Project
         <p className="mt-1 flex gap-1.5 text-[13px] text-danger">
           <TriangleAlert size={14} aria-hidden="true" className="mt-0.5 shrink-0" /> Can’t be fully decoded in this browser
         </p>
+      )}
+      {project && (
+        <button type="button" aria-label={`Add ${item.name} to the timeline`} className={buttonClass('secondary', 'md', 'relative mt-2 h-8 px-2.5')} onClick={() => void putOnTimeline()}>
+          <Plus size={15} aria-hidden="true" /> Add to timeline
+        </button>
       )}
       {dialog === 'details' && <MediaDetailsDialog item={item} onClose={close} returnFocus={menu} />}
       {dialog === 'delete' && <DeleteMediaDialog item={item} onClose={close} returnFocus={menu} />}
