@@ -1,7 +1,7 @@
 import { expect } from '@playwright/test';
 import { sine, wavFile } from './sound';
-import { button, clips, openAudioStudio, seconds } from './studio';
-import { test } from './test';
+import { button, clips, openAudioStudio, openVideoStudio, seconds } from './studio';
+import { fixture, test } from './test';
 
 // Chromium's pretend microphone beeps once a second.
 test.use({ launchOptions: { args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'] }, permissions: ['microphone'] });
@@ -57,4 +57,18 @@ test('explains a missing permission', async ({ page }) => {
   await button(page, 'Record').click();
   await expect(page.getByText('The browser is blocking the microphone.').first()).toBeVisible();
   await expect(button(page, 'Record')).toBeVisible();
+});
+
+test('a voiceover is recorded in Video Studio, under the picture', async ({ page }) => {
+  await openVideoStudio(page, fixture('corners.png'), ['corners.png']);
+  await expect(page.getByRole('heading', { name: 'Voiceover' })).toBeVisible();
+  await page.locator('h1').first().click();
+  await page.keyboard.press('Home');
+  await button(page, 'Record from microphone').click();
+  await expect(page.getByTestId('recording-time')).toHaveText(/0:01/);
+  await page.getByRole('region', { name: 'Record', exact: true }).getByRole('button', { name: 'Stop' }).click();
+  await expect(clips(page)).toHaveCount(2);
+  // On an audio track of its own. The picture stays as it was.
+  await expect(page.getByRole('group', { name: 'Audio 1 controls' })).toBeVisible();
+  await expect(clips(page).first().getByRole('button')).toHaveAccessibleName(/corners.png, 0:05, starts at 0:00/);
 });

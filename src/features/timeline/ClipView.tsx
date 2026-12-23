@@ -6,6 +6,7 @@ import { formatDuration } from '@/features/media/formatMedia';
 import { useWaveformStore } from '@/stores/waveformStore';
 import { FilmstripCanvas } from './FilmstripCanvas';
 import type { Grip } from './useClipGestures';
+import { VolumeEnvelope } from './VolumeEnvelope';
 import { WaveformCanvas } from './WaveformCanvas';
 
 /** What the timeline shows of a file. */
@@ -112,6 +113,7 @@ export function ClipView({ clip, media: { name, picture }, zoom, visibleFrom, vi
               </span>
             )}
           </span>}
+          {audible && <VolumeEnvelope clip={clip} from={from} to={to} zoom={zoom} top={TITLE_HEIGHT + pictureHeight} height={bodyHeight - pictureHeight} locked={locked} />}
           {marks.map((time) => (
             <span key={time} data-testid="keyframe" aria-hidden="true" className="pointer-events-none absolute bottom-1 size-2 -translate-x-1/2 rotate-45 border border-bg bg-ink" style={{ left: microsToSeconds(time) * zoom }} />
           ))}

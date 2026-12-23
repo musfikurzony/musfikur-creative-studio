@@ -16,6 +16,7 @@ import {
   removeSpan,
   resizeClip,
   shiftFrom,
+  sliceClip,
   sortLane,
   withCrossfades,
   type Lane,
@@ -70,7 +71,7 @@ export const trackLane = (project: Pick<Project, 'clips'>, trackId: string): Cli
   sortLane(project.clips.filter((clip) => clip.trackId === trackId));
 
 /** Every change to a track's clips ends here, so a locked track cannot be changed by any command. */
-function withLane(project: Project, trackId: string, lane: Lane): Project {
+export function withLane(project: Project, trackId: string, lane: Lane): Project {
   const track = project.tracks.find((t) => t.id === trackId);
   if (track?.locked) throw new EditError(`“${track.name}” is locked. Unlock it to make changes.`);
   return { ...project, clips: [...project.clips.filter((clip) => clip.trackId !== trackId), ...lane] };
@@ -132,6 +133,24 @@ export function placeRecording(source: Project, assetId: string, start: number, 
   const duration = micros((asset?.duration ?? 0) - lead);
   if (duration < MIN_CLIP_DURATION) throw new EditError('The recording is too short.');
   return placeFreely(source, 'audio', { ...PLAIN_CLIP, assetId, start: micros(start), duration, sourceStart: micros(lead) }, findTrack(source, trackId, 'audio'));
+}
+
+/** Puts a file at the playhead, over what is there. A picture goes in front of the others, a sound is mixed with them. */
+export function placeAt(source: Project, assetId: string, playhead: Micros, trackId: string | undefined, options: { soundOnly: boolean; withSound: boolean }): EditResult {
+  const asset = source.assets.find((a) => a.id === assetId);
+  if (!asset) throw new EditError('This file is not part of the project.');
+  const still = asset.kind === 'image';
+  if (!still && !asset.duration) throw new EditError('This file is empty.');
+  const duration = still ? DEFAULT_STILL : (asset.duration as Micros);
+  const kind = options.soundOnly || asset.kind === 'audio' ? 'audio' : 'video';
+  const clip = { ...PLAIN_CLIP, assetId, start: playhead, duration, sourceStart: micros(0), still, muted: kind === 'video' && !options.withSound };
+  const tracks = tracksOf(source, kind);
+  const chosen = tracks.find((track) => track.id === trackId);
+  if (kind === 'audio') return placeFreely(source, kind, clip, chosen, ...tracks);
+  // Behind another picture it would not be seen.
+  const taken = tracks.findIndex((track) => trackLane(source, track.id).some((c) => c.start < playhead + duration && clipEnd(c) > playhead));
+  const open = taken < 0 ? tracks : tracks.slice(0, taken);
+  return placeFreely(source, kind, clip, ...(chosen && open.includes(chosen) ? [chosen] : []), ...open.toReversed());
 }
 
 /** Puts a clip on the first of these tracks with room for it, or on a new one. */
@@ -325,6 +344,69 @@ export const setClipMuted = (project: Project, clipId: string, muted: boolean): 
 export const setClipSound = (project: Project, clipId: string, change: Partial<Pick<Clip, 'gain' | 'pitch' | 'keepPitch'>>): EditResult => ({
   project: updateClip(project, clipId, (clip) => ({ ...clip, ...change })),
 });
+
+export const MIN_GAIN = -60;
+export const MAX_GAIN = 36;
+const clampGain = (gain: number) => Math.max(MIN_GAIN, Math.min(MAX_GAIN, Math.round(gain * 100) / 100));
+
+/** Sets the volume of a clip. When it changes over time, only at the playhead. */
+export const setGain = (project: Project, clipId: string, gain: number, playhead: number): EditResult => ({
+  project: updateClip(project, clipId, (clip) =>
+    clip.keys.some((key) => key.property === 'gain') ? { ...clip, keys: withKey(clip.keys, 'gain', within(clip, playhead), clampGain(gain)) } : { ...clip, gain: clampGain(gain) },
+  ),
+});
+
+/** Makes a whole clip louder or quieter, with its volume points. */
+export const shiftGain = (project: Project, clipId: string, by: number): EditResult => ({
+  project: updateClip(project, clipId, (clip) => ({
+    ...clip,
+    gain: clampGain(clip.gain + by),
+    keys: clip.keys.map((key) => (key.property === 'gain' ? { ...key, value: clampGain(key.value + by) } : key)),
+  })),
+});
+
+/** Moves a volume point. It stays between its neighbours. */
+export const moveGainKey = (project: Project, clipId: string, time: number, to: { time: number; value: number }): EditResult => ({
+  project: updateClip(project, clipId, (clip) => {
+    const points = clip.keys.filter((key) => key.property === 'gain');
+    const index = points.findIndex((key) => key.time === time);
+    const point = points[index];
+    if (!point) return clip;
+    const gap = 10_000;
+    const low = Math.max(0, (points[index - 1]?.time ?? -Infinity) + gap);
+    const high = Math.min(clip.duration, (points[index + 1]?.time ?? Infinity) - gap);
+    const moved = { ...point, time: micros(Math.max(low, Math.min(high, to.time))), value: clampGain(to.value) };
+    return { ...clip, keys: clip.keys.map((key) => (key === point ? moved : key)).sort((a, b) => a.time - b.time) };
+  }),
+});
+
+export const clearGainKeys = (project: Project, clipId: string): EditResult => ({
+  project: updateClip(project, clipId, (clip) => ({ ...clip, keys: clip.keys.filter((key) => key.property !== 'gain') })),
+});
+
+const CLOSING_FADE = 2_000_000;
+const MAX_REPEATS = 500;
+
+/** Repeats or shortens music so that it ends together with the pictures, and fades it out there. */
+export function fillToEnd(project: Project, clipId: string): EditResult {
+  const clip = requireClip(project, clipId);
+  const seen = new Set(project.tracks.filter((track) => track.kind !== 'audio').map((track) => track.id));
+  const end = Math.max(0, ...project.clips.filter((c) => seen.has(c.trackId)).map(clipEnd));
+  const lane = trackLane(project, clip.trackId);
+  if (seen.has(clip.trackId)) throw new EditError('Only sounds on audio tracks can be repeated.');
+  if (end - clip.start < MIN_CLIP_DURATION) throw new EditError('The pictures end before this sound begins.');
+  if (lane.at(-1) !== clip) throw new EditError('Other sounds follow on this track. Move this one to a track of its own first.');
+  const count = Math.ceil((end - clip.start) / clip.duration);
+  if (count > MAX_REPEATS) throw new EditError('This sound is too short to be repeated that often.');
+  const pieces = Array.from({ length: count }, (_, index): Clip => {
+    const start = clip.start + index * clip.duration;
+    const piece = { ...clip, id: index === 0 ? clip.id : createId(), start: micros(start), fadeIn: index === 0 ? clip.fadeIn : micros(0), fadeOut: micros(0) };
+    if (index < count - 1) return piece;
+    const last = sliceClip(piece, 0, Math.min(clip.duration, end - start));
+    return { ...last, fadeOut: micros(Math.min(CLOSING_FADE, last.duration / 2)) };
+  }).filter((piece) => piece.duration >= MIN_CLIP_DURATION);
+  return { project: withLane(project, clip.trackId, [...lane.slice(0, -1), ...pieces]), selectClip: clipId };
+}
 
 /** Plays the same part of the file faster or slower. What follows moves along. */
 export function setSpeed(project: Project, clipId: string, speed: number): EditResult {

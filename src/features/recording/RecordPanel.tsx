@@ -10,8 +10,8 @@ import { toggleRecording } from './recordShortcut';
 
 const readLevels = () => useRecordingStore.getState().getLevels();
 
-/** Microphone settings, and the recording in progress. */
-export function RecordPanel({ projectId }: { projectId: string }) {
+/** In Video Studio it is for speaking along with the picture. Microphone settings, and the recording in progress. */
+export function RecordPanel({ projectId, voiceover = false }: { projectId: string; voiceover?: boolean }) {
   const { status, devices, options, setOptions, refreshDevices, pause, resume } = useRecordingStore();
   const clock = useRef<HTMLSpanElement>(null);
   const busy = status !== 'idle';
@@ -38,7 +38,7 @@ export function RecordPanel({ projectId }: { projectId: string }) {
 
   return (
     <section aria-label="Record" className="mt-6 border-t border-line pt-4">
-      <h3 className="mb-3 font-medium">Record</h3>
+      <h3 className="mb-3 font-medium">{voiceover ? 'Voiceover' : 'Record'}</h3>
       {busy ? (
         <div className="grid gap-3">
           <p className="flex items-center gap-2" role="status">

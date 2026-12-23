@@ -1,4 +1,4 @@
-import { AudioLines, Film, Image, Import, Plus } from 'lucide-react';
+import { ArrowDownToLine, AudioLines, Film, Image, Import, Plus } from 'lucide-react';
 import { useEffect, useRef } from 'react';
 import { buttonClass } from '@/components/ui/buttonStyles';
 import { Tip } from '@/components/ui/Tip';
@@ -6,6 +6,9 @@ import type { Project } from '@/core/project/schema';
 import { formatDuration } from '@/features/media/formatMedia';
 import { importMedia } from '@/features/media/importMedia';
 import { ImportStatus } from '@/features/media/ImportStatus';
+import { placeAt } from '@/core/timeline/edit';
+import { applyEdit } from './editCommands';
+import { usePlaybackStore } from '@/stores/playbackStore';
 import { useEditorStore } from '@/stores/editorStore';
 import { errorMessage } from '@/stores/errorMessage';
 import { useMediaStore } from '@/stores/mediaStore';
@@ -48,6 +51,11 @@ export function ProjectMedia({ project, soundOnly }: Props) {
     }
   }
 
+  const addAtPlayhead = ({ id, name }: Project['assets'][number]) =>
+    applyEdit(project.id, `Add ${name}`, (p) =>
+      placeAt(p, id, usePlaybackStore.getState().getPosition(), useEditorStore.getState().trackId, { soundOnly, withSound: hasSound(id) }),
+    );
+
   return (
     <section aria-label={soundOnly ? 'Sounds in this project' : 'Files in this project'}>
       <button type="button" className={buttonClass('secondary', 'md', 'w-full')} disabled={importing} onClick={() => picker.current?.click()}>
@@ -84,7 +92,12 @@ export function ProjectMedia({ project, soundOnly }: Props) {
                   </span>
                   {duration !== null && <span className="block text-[12px] text-muted tabular-nums">{formatDuration(duration)}</span>}
                 </span>
-                <Tip label={soundOnly && asset.kind === 'video' ? 'Add its sound to the timeline' : 'Add to timeline'}>
+                <Tip label="Add at the playhead, on a track with room">
+                  <button type="button" aria-label={`Add ${name} at the playhead`} className={buttonClass('ghost', 'icon')} onClick={() => void addAtPlayhead(asset)}>
+                    <ArrowDownToLine size={16} aria-hidden="true" />
+                  </button>
+                </Tip>
+                <Tip label={soundOnly && asset.kind === 'video' ? 'Add its sound to the end of the timeline' : 'Add to the end of the timeline'}>
                   <button type="button" aria-label={`Add ${name} to timeline`} className={buttonClass('ghost', 'icon')} onClick={() => void add(asset)}>
                     <Plus size={17} aria-hidden="true" />
                   </button>

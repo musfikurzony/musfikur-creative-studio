@@ -48,6 +48,20 @@ export function valueAt(keys: readonly Key[], property: KeyProperty, time: numbe
   return before?.value;
 }
 
+/** Like valueAt, for reading thousands of moments in a row. Fastest when they are in order. */
+export function curveOf(keys: readonly Key[], property: KeyProperty): ((time: number) => number) | undefined {
+  const own = keysOf(keys, property);
+  if (own.length === 0) return undefined;
+  let next = 0;
+  return (time) => {
+    while (next > 0 && (own[next - 1] as Key).time > time) next -= 1;
+    while (next < own.length && (own[next] as Key).time <= time) next += 1;
+    const [before, after] = [own[next - 1], own[next]];
+    if (!before || !after) return ((before ?? after) as Key).value;
+    return before.value + (after.value - before.value) * EASE[before.easing]((time - before.time) / (after.time - before.time));
+  };
+}
+
 /** Sets the value at a moment, in place of a key that is already there. Keys stay in order of time. */
 export function withKey(keys: readonly Key[], property: KeyProperty, time: number, value: number, easing?: Easing): Key[] {
   const old = keyAt(keys, property, time);

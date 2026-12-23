@@ -3,6 +3,7 @@ import { TimeStretcher } from '@/core/audio/TimeStretcher';
 import { VarispeedResampler } from '@/core/audio/VarispeedResampler';
 import { dbToGain } from '@/core/dsp/types';
 import { fadeGain } from '@/core/timeline/fade';
+import { curveOf } from '@/core/timeline/keys';
 import { sourceLength, type Clip } from '@/core/timeline/timeline';
 import type { AudioReader } from './openAudio';
 
@@ -11,7 +12,7 @@ const BLOCK_SECONDS = 0.25;
 /** Reversed sound is decoded forwards a piece at a time, and each piece is turned around. */
 const REVERSE_CHUNK_SECONDS = 1;
 
-type Source = Pick<Clip, 'duration' | 'sourceStart' | 'fadeIn' | 'fadeOut' | 'reversed' | 'gain' | 'speed' | 'keepPitch' | 'pitch'>;
+type Source = Pick<Clip, 'duration' | 'sourceStart' | 'fadeIn' | 'fadeOut' | 'reversed' | 'gain' | 'speed' | 'keepPitch' | 'pitch' | 'keys'>;
 type Channels = Float32Array[];
 
 /** A clip as it sounds: converted to the output's sample rate and its own speed and pitch, turned around, faded, and cut into equal blocks. */
@@ -125,6 +126,17 @@ function applyFades(block: Channels, clip: Source, startSeconds: number, rate: n
   const start = startSeconds * 1e6;
   const end = start + ((block[0]?.length ?? 0) / rate) * 1e6;
   const level = dbToGain(clip.gain);
+  const volume = curveOf(clip.keys, 'gain');
+  if (volume) {
+    const step = 1e6 / rate;
+    for (const channel of block) {
+      for (let i = 0; i < channel.length; i++) {
+        const time = Math.max(0, start + i * step);
+        channel[i] = (channel[i] as number) * dbToGain(volume(time)) * fadeGain(clip, time);
+      }
+    }
+    return;
+  }
   if (level === 1 && start >= clip.fadeIn && end <= clip.duration - clip.fadeOut) return;
   const step = 1e6 / rate;
   for (const channel of block) {

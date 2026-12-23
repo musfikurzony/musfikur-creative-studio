@@ -47,7 +47,6 @@ export const WORKSPACES: readonly Workspace[] = [
     summary: 'Cut footage, add titles and transitions, and grade color.',
     layout: 'editor',
     planned: [
-      { title: 'Sound with picture', phase: 11, items: ['Background music', 'Voiceover', 'Volume automation', 'Audio ducking'] },
     ],
   },
   {

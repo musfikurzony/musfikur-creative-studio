@@ -170,6 +170,10 @@ A new one is a new entry there. A transition has no length of its own: it lasts 
 **Text is drawn as letters, not as a stored picture**, so it is sharp at any size. The typefaces are part of the app, because the ones on
 a computer differ and lines would break in other places.
 
+**Lowering music under speech writes volume points** instead of listening while playing. What happens can be seen on the timeline and
+changed by hand, and playback and exported files are the same without any extra code. The price is that it has to be done again after the
+speech was moved. The limit between speech and silence follows the loudest parts of the recording (`core/timeline/duck.ts`).
+
 ## Changes from the original specification
 
 | Specification | Now | Reason |

@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { readPeaks, type Waveform } from '@/core/audio/waveform';
 import { fadeGain } from '@/core/timeline/fade';
+import { curveOf } from '@/core/timeline/keys';
 import { sourceLength, type Clip } from '@/core/timeline/timeline';
 import { dbToGain } from '@/core/dsp/types';
 
@@ -36,7 +37,11 @@ export function WaveformCanvas({ waveform, clip, from, zoom, width, height }: Pr
       ? (clip.sourceStart + sourceLength(clip)) / 1e6 - from * clip.speed - count * step
       : clip.sourceStart / 1e6 + from * clip.speed;
     const level = dbToGain(clip.gain);
-    const gains = Float32Array.from({ length: count }, (_, x) => level * fadeGain(clip, (from + (x + 0.5) * pixel) * 1e6));
+    const volume = curveOf(clip.keys, 'gain');
+    const gains = Float32Array.from({ length: count }, (_, x) => {
+      const time = (from + (x + 0.5) * pixel) * 1e6;
+      return (volume ? dbToGain(volume(time)) : level) * fadeGain(clip, time);
+    });
     for (let channel = 0; channel < channels; channel++) {
       const middle = lane * (channel + 0.5);
       const reach = lane / 2 - 2 * scale;

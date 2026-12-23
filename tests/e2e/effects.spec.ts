@@ -110,7 +110,7 @@ test('colors, color files, blur and green screen change the picture', async ({ p
 
   // Not a color file.
   await page.getByTestId('lut-picker').setInputFiles({ name: 'wrong.cube', mimeType: 'text/plain', buffer: Buffer.from('hello') });
-  await expect(page.getByText('The color file wasn’t loaded')).toBeVisible();
+  await expect(page.getByText('The color file wasn’t loaded').first()).toBeVisible();
 });
 
 test('text has its own track, can be changed, and is saved', async ({ page }) => {
@@ -199,5 +199,5 @@ test('subtitles come from a file and go back to one', async ({ page }) => {
   await seek(page, 'ArrowRight', 3);
   await expectSame(page);
   await page.getByTestId('subtitle-picker').setInputFiles({ name: 'words.srt', mimeType: 'application/x-subrip', buffer: Buffer.from('nothing') });
-  await expect(page.getByText('The subtitles weren’t added')).toBeVisible();
+  await expect(page.getByText('The subtitles weren’t added').first()).toBeVisible();
 });

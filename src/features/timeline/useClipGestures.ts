@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type PointerEvent } from 'react';
 import type { Project } from '@/core/project/schema';
-import { moveClip, setFade, trackLane, trimClip, type EditResult } from '@/core/timeline/edit';
+import { moveClip, moveGainKey, setFade, trackLane, trimClip, type EditResult } from '@/core/timeline/edit';
 import { withCrossfades } from '@/core/timeline/lane';
 import { gridStep } from '@/core/timeline/ruler';
 import { clipEnd, type Clip, type Track } from '@/core/timeline/timeline';
@@ -10,9 +10,10 @@ import { usePlaybackStore } from '@/stores/playbackStore';
 import { useProjectStore } from '@/stores/projectStore';
 import { useUiStore } from '@/stores/uiStore';
 import { applyEdit } from './editCommands';
+import { dbPerPixel } from './envelope';
 
 /** What a press on part of a clip does. Set as data-grip on the element. Anything else selects time. */
-export type Grip = 'move' | 'trim-start' | 'trim-end' | 'fade-in' | 'fade-out';
+export type Grip = 'move' | 'trim-start' | 'trim-end' | 'fade-in' | 'fade-out' | 'gain-key';
 
 type Recipe = (project: Project) => EditResult;
 
@@ -24,6 +25,8 @@ interface Gesture {
   pointerY: number;
   time: number;
   dragging: boolean;
+  /** The volume point that is dragged. */
+  point?: { time: number; value: number };
   recipe?: Recipe;
 }
 
@@ -33,6 +36,7 @@ const LABELS: Record<Grip, string> = {
   'trim-end': 'Trim',
   'fade-in': 'Fade in',
   'fade-out': 'Fade out',
+  'gain-key': 'Volume point',
 };
 /** Smaller movements are clicks. */
 const DRAG_THRESHOLD = 4;
@@ -90,7 +94,7 @@ export function useClipGestures({ project, zoom, viewport, onDragStart, trackAt 
     return best;
   }
 
-  function recipeFor({ grip, clip, time }: Gesture, now: number, track: Track | undefined): Recipe | undefined {
+  function recipeFor({ grip, clip, time, point, pointerY }: Gesture, now: number, clientY: number, track: Track | undefined): Recipe | undefined {
     if (!clip || grip === 'range') return undefined;
     const { id } = clip;
     if (grip === 'move') {
@@ -106,6 +110,7 @@ export function useClipGestures({ project, zoom, viewport, onDragStart, trackAt 
     }
     if (grip === 'trim-start') return (p) => trimClip(p, id, 'start', snap(clip.start + now - time, clip));
     if (grip === 'trim-end') return (p) => trimClip(p, id, 'end', snap(clipEnd(clip) + now - time, clip));
+    if (grip === 'gain-key') return point && ((p) => moveGainKey(p, id, point.time, { time: point.time + now - time, value: point.value - (clientY - pointerY) * dbPerPixel(viewport, id) }));
     if (grip === 'fade-in') return (p) => setFade(p, id, 'fadeIn', clip.fadeIn + now - time);
     return (p) => setFade(p, id, 'fadeOut', clip.fadeOut - (now - time));
   }
@@ -121,7 +126,9 @@ export function useClipGestures({ project, zoom, viewport, onDragStart, trackAt 
       const clipId = target.closest<HTMLElement>('[data-clip-id]')?.dataset['clipId'];
       const stored = project.clips.find((clip) => clip.id === clipId);
       const clip = stored && withCrossfades(trackLane(project, stored.trackId)).find((c) => c.id === clipId);
-      gesture.current = { grip: grip ?? 'range', clip, trackId: trackAt(event.clientY)?.id, pointerX: event.clientX, pointerY: event.clientY, time: timeAt(event.clientX), dragging: false };
+      const { keyTime, keyValue } = target.dataset;
+      const point = keyTime === undefined ? {} : { point: { time: Number(keyTime), value: Number(keyValue) } };
+      gesture.current = { ...point, grip: grip ?? 'range', clip, trackId: trackAt(event.clientY)?.id, pointerX: event.clientX, pointerY: event.clientY, time: timeAt(event.clientX), dragging: false };
     },
 
     onPointerMove(event: PointerEvent<HTMLElement>) {
@@ -151,7 +158,7 @@ export function useClipGestures({ project, zoom, viewport, onDragStart, trackAt 
         useEditorStore.getState().selectRange(end > start ? { start: micros(start), end: micros(end) } : undefined, current.trackId);
         return;
       }
-      const recipe = recipeFor(current, now, trackAt(event.clientY));
+      const recipe = recipeFor(current, now, event.clientY, trackAt(event.clientY));
       if (!recipe) return;
       current.recipe = recipe;
       try {

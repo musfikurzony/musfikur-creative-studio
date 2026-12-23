@@ -41,7 +41,7 @@ export function resizeClip(clip: Clip, from: number, to: number): Clip {
 }
 
 /** Like resizeClip, for cutting pieces out: a fade or an entrance stays only on an edge that was not cut. */
-function sliceClip(clip: Clip, from: number, to: number): Clip {
+export function sliceClip(clip: Clip, from: number, to: number): Clip {
   const [first, last] = [from === 0, to === clip.duration];
   return resizeClip(
     {

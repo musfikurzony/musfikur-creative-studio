@@ -128,6 +128,16 @@ Status: **Done** means built and tested. **Planned** means not built.
 | Keyframes | For size, place, rotation and opacity |
 | Save the current picture | As a PNG in the full size of the project |
 
+## Done (Phase 11)
+
+| Feature | Notes |
+|---|---|
+| Volume over time | Points on the clip, set with the diamond next to Volume or dragged on the timeline. Heard in playback and in exported audio |
+| Lower music under speech | Finds where someone speaks on one track and turns another one down there. Sets ordinary volume points |
+| Background music | Repeats or shortens a sound to end with the pictures, with a fade out |
+| Sound effects and overlays | Any file can be added at the playhead, on a track with room |
+| Voiceover | The recorder is in Video Studio too, and the picture plays along |
+
 ## Pending (part of the interface, not built yet)
 
 | Feature | Phase |
@@ -138,7 +148,6 @@ Status: **Done** means built and tested. **Planned** means not built.
 
 | Area | Phase |
 |---|---|
-| Combined audio and video editing | 11 |
 | Music visualizer | 12 |
 | Video rendering and export | 13 |
 | AI Studio | 14 |

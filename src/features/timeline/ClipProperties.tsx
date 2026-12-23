@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { buttonClass } from '@/components/ui/buttonStyles';
 import { Field, NumberField } from '@/components/ui/Field';
 import type { Project } from '@/core/project/schema';
-import { detachSound, moveClip, reverse, setClipMuted, setClipSound, setFade, setSpeed, trimClip, type EditResult } from '@/core/timeline/edit';
+import { detachSound, fillToEnd, moveClip, reverse, setClipMuted, setClipSound, setFade, setSpeed, shiftGain, trimClip, type EditResult } from '@/core/timeline/edit';
 import { tracksOf } from '@/core/timeline/tracks';
 import { hasSound, type Clip } from '@/core/timeline/timeline';
 import { secondsToMicros, type Micros } from '@/core/time/micros';
@@ -12,9 +12,9 @@ import { LookProperties } from '@/features/preview/LookProperties';
 import { MotionProperties } from '@/features/preview/MotionProperties';
 import { TextProperties } from '@/features/text/TextProperties';
 import { analyzePart, partOf } from '@/features/analysis/mixJob';
-import { formatParam } from '@/features/effects/formatParam';
 import { errorMessage } from '@/stores/errorMessage';
 import { notify } from '@/stores/notificationStore';
+import { ClipVolume } from './ClipVolume';
 import { applyEdit } from './editCommands';
 
 const toSeconds = (time: Micros) => Math.round(time / 1000) / 1000;
@@ -38,8 +38,7 @@ export function ClipProperties({ project, clip }: { project: Project; clip: Clip
     try {
       const { analysis } = await analyzePart(partOf(project, { clipId: clip.id }), project.settings.sampleRate, () => undefined, new AbortController().signal);
       if (analysis.peak < -90) throw new Error('This clip is silent.');
-      const gain = Math.max(-60, Math.min(36, Math.round((clip.gain - 1 - analysis.peak) * 100) / 100));
-      await applyEdit(project.id, 'Normalize', (p) => setClipSound(p, clip.id, { gain }));
+      await applyEdit(project.id, 'Normalize', (p) => shiftGain(p, clip.id, -1 - analysis.peak));
     } catch (error) {
       notify({ tone: 'error', title: 'Normalize didn’t work', detail: errorMessage(error) });
     } finally {
@@ -88,20 +87,16 @@ export function ClipProperties({ project, clip }: { project: Project; clip: Clip
         {field('Fade out (seconds)', clip.fadeOut, 'Fade out', (p, time) => setFade(p, clip.id, 'fadeOut', time), length)}
       </div>}
       {audible && <div>
-        <ValueSlider
-          label="Volume"
-          value={clip.gain}
-          min={-36}
-          max={36}
-          step={0.5}
-          initial={0}
-          format={(value) => formatParam({ unit: 'dB', step: 0.5 }, value)}
-          onCommit={(gain) => applyEdit(project.id, 'Clip volume', (p) => setClipSound(p, clip.id, { gain }))}
-        />
+        <ClipVolume project={project} clip={clip} />
         <button type="button" disabled={busy} className={buttonClass('secondary', 'md', 'h-8 w-full')} onClick={() => void normalize()}>
           {busy ? 'Measuring…' : 'Normalize to −1 dB'}
         </button>
       </div>}
+      {kind === 'audio' && project.tracks.some((track) => track.kind !== 'audio') && (
+        <button type="button" className={buttonClass('secondary', 'md', 'h-8 w-full')} onClick={() => void applyEdit(project.id, 'Fill to the end', (p) => fillToEnd(p, clip.id))}>
+          Fill to the end of the video
+        </button>
+      )}
       {kind === 'video' && !clip.still && (
         <div className="grid gap-3">
           <Check

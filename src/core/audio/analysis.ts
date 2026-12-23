@@ -14,6 +14,8 @@ export interface SoundAnalysis {
   clipping: { count: number; times: number[] };
   /** Pauses, in seconds. */
   silences: { start: number; end: number }[];
+  /** How loud it is in dB, once for every LEVEL_SECONDS. */
+  levels: Float32Array;
   /** Beats per minute. Null when there is no steady beat. */
   tempo: number | null;
   /** Average level per band in dB, evenly spaced on a logarithmic scale. */
@@ -31,6 +33,7 @@ const MAX_COLUMNS = 900;
 const FLOOR_DB = -100;
 const MAX_TIMES = 100;
 const WINDOW_SECONDS = 0.05;
+export const LEVEL_SECONDS = WINDOW_SECONDS;
 const SILENCE_DB = -50;
 const MIN_SILENCE_SECONDS = 0.5;
 const CLIPPED = 0.999;
@@ -71,6 +74,7 @@ export class SoundAnalyzer {
   private readonly clipTimes: number[] = [];
   private lastClip = -Infinity;
   // Silence
+  private readonly levels: number[] = [];
   private windowPower = 0;
   private windowFrames = 0;
   private quietSince: number | undefined = 0;
@@ -148,6 +152,7 @@ export class SoundAnalyzer {
       loudness: this.loudness(),
       clipping: { count: this.clipCount, times: this.clipTimes },
       silences: this.silences,
+      levels: Float32Array.from(this.levels),
       tempo: estimateTempo(this.onsets.finish(), this.onsets.framesPerSecond),
       spectrum: Float32Array.from(this.sums, (sum) => 10 * Math.log10(sum / Math.max(1, this.transforms) + 1e-10)),
       spectrogram: this.spectrogram,
@@ -156,7 +161,9 @@ export class SoundAnalyzer {
   }
 
   private endWindow() {
-    const quiet = this.windowPower / this.windowFrames < 10 ** (SILENCE_DB / 10);
+    const power = this.windowPower / this.windowFrames;
+    this.levels.push(Math.max(FLOOR_DB, 10 * Math.log10(Math.max(1e-12, power))));
+    const quiet = power < 10 ** (SILENCE_DB / 10);
     const start = (this.frames + 1 - this.windowFrames) / this.rate;
     if (quiet) this.quietSince ??= Math.max(0, start);
     else this.endSilence(start);

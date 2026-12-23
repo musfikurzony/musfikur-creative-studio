@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.11.0 (2026-12-23), Phase 11: sound with picture
+
+- Volume points on clips, which can be dragged on the timeline
+- Lower music under speech
+- Fill music to the end of the video
+- Add files at the playhead
+- Record a voiceover in Video Studio
+- The sample project of the specification is part of the browser tests
+
 ## 0.10.0 (2026-12-23), Phase 10: text, transitions and effects
 
 - Text tracks with titles, lower thirds, subtitles and watermarks, and six typefaces
