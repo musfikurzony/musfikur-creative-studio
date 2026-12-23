@@ -68,7 +68,7 @@ describe('migrations', () => {
   it('opens version 1 projects, whose clips had no fades', () => {
     const clip = { id: 'c', trackId: 't', assetId: 'a', start: 5, duration: 10, sourceStart: 0 };
     const opened = parseProject({ ...project(), schemaVersion: 1, clips: [clip] });
-    expect(opened.clips).toEqual([{ ...clip, fadeIn: 0, fadeOut: 0, reversed: false }]);
+    expect(opened.clips).toEqual([{ ...clip, fadeIn: 0, fadeOut: 0, reversed: false, gain: 0, speed: 1, keepPitch: true, pitch: 0 }]);
   });
 
   it('opens version 2 projects, whose tracks had no volume', () => {

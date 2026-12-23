@@ -6,8 +6,10 @@ import {
   continues,
   cutLane,
   edgeLimits,
+  fitFades,
   insertClips,
   isInside,
+  isValidLane,
   joinPair,
   MIN_CLIP_DURATION,
   nearestStart,
@@ -18,7 +20,7 @@ import {
   withCrossfades,
   type Lane,
 } from './lane';
-import { clipEnd, type Clip, type Track } from './timeline';
+import { clipEnd, PLAIN_SOUND, sourceLength, type Clip, type Track } from './timeline';
 import { addTrack, findAudioTrack } from './tracks';
 
 /**
@@ -96,8 +98,45 @@ export function appendAudioClip(source: Project, assetId: string, trackId?: stri
     fadeIn: micros(0),
     fadeOut: micros(0),
     reversed: false,
+    ...PLAIN_SOUND,
   };
   return { project: withLane(project, track.id, [...lane, clip]), selectClip: clip.id };
+}
+
+/**
+ * Puts a new recording at `start`, skipping `lead` of the file. It goes on the chosen track if there is room,
+ * and otherwise on a new one, so recording never changes what is already there.
+ */
+export function placeRecording(source: Project, assetId: string, start: number, lead: number, trackId?: string): EditResult {
+  const asset = source.assets.find((a) => a.id === assetId);
+  const duration = micros((asset?.duration ?? 0) - lead);
+  if (duration < MIN_CLIP_DURATION) throw new EditError('The recording is too short.');
+  const chosen = findAudioTrack(source, trackId);
+  const isFree = (track: Track) =>
+    !track.locked && !trackLane(source, track.id).some((clip) => clip.start < start + duration && clipEnd(clip) > start);
+  const { project, track } = chosen && isFree(chosen) ? { project: source, track: chosen } : addTrack(source);
+  const clip: Clip = {
+    ...{ id: createId(), trackId: track.id, assetId, start: micros(start), duration, sourceStart: micros(lead) },
+    ...{ fadeIn: micros(0), fadeOut: micros(0), reversed: false, ...PLAIN_SOUND },
+  };
+  return { project: withLane(project, track.id, sortLane([...trackLane(project, track.id), clip])), selectClip: clip.id };
+}
+
+export const setClipSound = (project: Project, clipId: string, change: Partial<Pick<Clip, 'gain' | 'pitch' | 'keepPitch'>>): EditResult => ({
+  project: updateClip(project, clipId, (clip) => ({ ...clip, ...change })),
+});
+
+/** Plays the same part of the file faster or slower. What follows moves along. */
+export function setSpeed(project: Project, clipId: string, speed: number): EditResult {
+  const clip = requireClip(project, clipId);
+  const lane = trackLane(project, clip.trackId);
+  const duration = micros(sourceLength(clip) / speed);
+  if (duration < MIN_CLIP_DURATION) throw new EditError('The clip would become too short.');
+  const scale = duration / clip.duration;
+  const changed = fitFades({ ...clip, speed, duration, fadeIn: micros(clip.fadeIn * scale), fadeOut: micros(clip.fadeOut * scale) });
+  const next = lane.map((c) => (c === clip ? changed : c.start > clip.start ? { ...c, start: micros(c.start + duration - clip.duration) } : c));
+  if (!isValidLane(next)) throw new EditError('This clip’s crossfades are too long for that speed. Shorten them first.');
+  return { project: withLane(project, clip.trackId, next) };
 }
 
 /**

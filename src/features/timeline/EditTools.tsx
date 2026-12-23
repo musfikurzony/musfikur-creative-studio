@@ -1,6 +1,7 @@
 import type { Project } from '@/core/project/schema';
 import { formatTimecode } from '@/core/time/format';
 import { useEditorStore } from '@/stores/editorStore';
+import { AnalyzeButton } from '@/features/analysis/AnalyzeDialog';
 import { CommandButton } from './CommandButton';
 import { targetIn, type CommandId } from './editCommands';
 
@@ -24,6 +25,7 @@ export function EditTools({ project }: { project: Project }) {
           <CommandButton key={id} id={id} project={project} labelled />
         ))}
       </div>
+      <AnalyzeButton project={project} />
     </section>
   );
 }

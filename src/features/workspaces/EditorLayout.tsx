@@ -13,6 +13,8 @@ import { buttonClass } from '@/components/ui/buttonStyles';
 import { StateMessage } from '@/components/ui/StateMessage';
 import { Tip } from '@/components/ui/Tip';
 import type { Project } from '@/core/project/schema';
+import { EffectsPanel } from '@/features/effects/EffectsPanel';
+import { RecordPanel } from '@/features/recording/RecordPanel';
 import { ClipProperties } from '@/features/timeline/ClipProperties';
 import { EditTools } from '@/features/timeline/EditTools';
 import { ProjectSounds } from '@/features/timeline/ProjectSounds';
@@ -89,7 +91,7 @@ function DesktopEditor({ workspace, project }: Props) {
         groupResizeBehavior="preserve-pixel-size"
       >
         <section aria-label="Properties" className="h-full overflow-y-auto bg-surface px-4 pt-3 pb-5">
-          <Properties project={project} />
+          <Properties project={project} withEffects={timelineIsStage} />
         </section>
       </Panel>
     </Group>
@@ -154,7 +156,7 @@ function StackedEditor({ workspace, project }: Props) {
           <Tools workspace={workspace} project={project} />
         </section>
         <section aria-label="Properties" className="max-sm:order-first">
-          <Properties project={project} />
+          <Properties project={project} withEffects={isAudio} />
         </section>
       </div>
     </div>
@@ -162,7 +164,7 @@ function StackedEditor({ workspace, project }: Props) {
 }
 
 /** The selected clip, if any, and the project's settings. */
-function Properties({ project }: { project: Project | undefined }) {
+function Properties({ project, withEffects }: { project: Project | undefined; withEffects: boolean }) {
   const clipId = useEditorStore((state) => state.clipId);
   const clip = project?.clips.find((c) => c.id === clipId);
   return (
@@ -173,6 +175,7 @@ function Properties({ project }: { project: Project | undefined }) {
           <ClipProperties key={clip.id} project={project} clip={clip} />
         </div>
       )}
+      {project && withEffects && <EffectsPanel project={project} />}
       <h2 className="mb-3 font-semibold">Project settings</h2>
       <ProjectProperties key={project?.id} project={project} />
     </>
@@ -186,15 +189,18 @@ function Tools({ workspace, project }: Props) {
       {isAudio && project && (
         <>
           <ProjectSounds project={project} />
+          <RecordPanel projectId={project.id} />
           <EditTools project={project} />
         </>
       )}
-      <p className={isAudio && project ? 'mt-6 mb-4 border-t border-line pt-4 text-muted' : 'mb-4 text-muted'}>
-        {isAudio ? 'These tools come next.' : 'These tools aren’t built yet.'}
-      </p>
-      <div className="grid gap-6">
-        <PlannedFeatures groups={workspace.planned} />
-      </div>
+      {workspace.planned.length > 0 && (
+        <>
+          <p className="mb-4 text-muted">These tools aren’t built yet.</p>
+          <div className="grid gap-6">
+            <PlannedFeatures groups={workspace.planned} />
+          </div>
+        </>
+      )}
     </>
   );
 }

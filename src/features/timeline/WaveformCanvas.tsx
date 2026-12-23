@@ -1,7 +1,8 @@
 import { useEffect, useRef } from 'react';
 import { readPeaks, type Waveform } from '@/core/audio/waveform';
 import { fadeGain } from '@/core/timeline/fade';
-import type { Clip } from '@/core/timeline/timeline';
+import { sourceLength, type Clip } from '@/core/timeline/timeline';
+import { dbToGain } from '@/core/dsp/types';
 
 interface Props {
   waveform: Waveform;
@@ -28,12 +29,14 @@ export function WaveformCanvas({ waveform, clip, from, zoom, width, height }: Pr
     const lane = canvas.height / Math.max(1, channels);
     const color = getComputedStyle(canvas).color;
     const count = canvas.width;
-    const step = 1 / (zoom * scale);
+    const pixel = 1 / (zoom * scale);
+    const step = pixel * clip.speed;
     // A reversed clip shows the same stretch of the file, read from its other end.
     const sourceStart = clip.reversed
-      ? (clip.sourceStart + clip.duration) / 1e6 - from - count * step
-      : clip.sourceStart / 1e6 + from;
-    const gains = Float32Array.from({ length: count }, (_, x) => fadeGain(clip, (from + (x + 0.5) * step) * 1e6));
+      ? (clip.sourceStart + sourceLength(clip)) / 1e6 - from * clip.speed - count * step
+      : clip.sourceStart / 1e6 + from * clip.speed;
+    const level = dbToGain(clip.gain);
+    const gains = Float32Array.from({ length: count }, (_, x) => level * fadeGain(clip, (from + (x + 0.5) * pixel) * 1e6));
     for (let channel = 0; channel < channels; channel++) {
       const middle = lane * (channel + 0.5);
       const reach = lane / 2 - 2 * scale;
@@ -42,9 +45,8 @@ export function WaveformCanvas({ waveform, clip, from, zoom, width, height }: Pr
       context.beginPath();
       for (let x = 0; x < count; x++) {
         const peak = (clip.reversed ? count - 1 - x : x) * 2;
-        const size = reach * (gains[x] as number);
-        const top = middle - (peaks[peak + 1] as number) * size;
-        const bottom = middle - (peaks[peak] as number) * size;
+        const top = middle - Math.min(1, (peaks[peak + 1] as number) * (gains[x] as number)) * reach;
+        const bottom = middle - Math.max(-1, (peaks[peak] as number) * (gains[x] as number)) * reach;
         // At least one pixel, so silence shows as a line.
         context.rect(x, Math.min(top, middle - 0.5), 1, Math.max(1, bottom - top));
       }

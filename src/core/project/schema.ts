@@ -5,7 +5,7 @@ import type { Micros } from '../time/micros';
 z.config({ jitless: true });
 
 /**
- * The shared project format, version 3. This file is the single source of truth:
+ * The shared project format, version 4. This file is the single source of truth:
  * TypeScript types are derived from it and stored data is checked against it.
  *
  * Changing the shape of a saved project means raising CURRENT_SCHEMA_VERSION and
@@ -13,7 +13,7 @@ z.config({ jitless: true });
  *
  * Projects only reference media. The files themselves are stored separately and never modified.
  */
-export const CURRENT_SCHEMA_VERSION = 3;
+export const CURRENT_SCHEMA_VERSION = 4;
 
 export const MIN_CANVAS = 16;
 export const MAX_CANVAS = 7680;
@@ -72,13 +72,21 @@ const clipSchema = z.object({
   fadeOut: positiveTime,
   /** Plays the same part of the source backwards. */
   reversed: z.boolean(),
+  /** In decibels. */
+  gain: z.number().min(-60).max(36),
+  /** 2 plays twice as fast. The part of the file that is used is as long as duration times speed. */
+  speed: z.number().min(0.25).max(4),
+  /** Whether a change of speed leaves the pitch alone. */
+  keepPitch: z.boolean(),
+  /** In semitones, on top of what the speed does. */
+  pitch: z.number().min(-24).max(24),
 });
 
 const paramValue = z.union([z.number(), z.string(), z.boolean()]);
 
 const effectSchema = z.object({
   id,
-  /** The clip or track the effect applies to. */
+  /** The track the effect applies to, or 'master' for the whole mix. Array order is processing order. */
   targetId: id,
   type: z.string(),
   enabled: z.boolean(),

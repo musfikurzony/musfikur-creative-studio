@@ -108,6 +108,7 @@ test('selects part of a sound to delete, silence, copy and paste', async ({ page
   await expect(clips(page)).toHaveCount(3);
   await expect(page.getByText('/ 0:08.000')).toBeVisible();
   await undo(page).click();
+  await expect(clips(page)).toHaveCount(2);
 
   await clips(page).first().getByRole('button').press('Enter');
   await page.keyboard.press('Control+c');

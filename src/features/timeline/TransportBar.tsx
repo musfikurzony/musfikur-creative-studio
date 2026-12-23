@@ -1,4 +1,4 @@
-import { Magnet, Pause, Play, SkipBack, ZoomIn, ZoomOut } from 'lucide-react';
+import { Circle, Magnet, Pause, Play, SkipBack, Square, ZoomIn, ZoomOut } from 'lucide-react';
 import type { Ref } from 'react';
 import { buttonClass } from '@/components/ui/buttonStyles';
 import { Tip } from '@/components/ui/Tip';
@@ -6,10 +6,15 @@ import { formatTimecode } from '@/core/time/format';
 import type { Project } from '@/core/project/schema';
 import type { Micros } from '@/core/time/micros';
 import { usePlaybackStore } from '@/stores/playbackStore';
+import { LevelBar } from '@/features/recording/LevelBar';
+import { toggleRecording } from '@/features/recording/recordShortcut';
+import { useRecordingStore } from '@/stores/recordingStore';
 import { useUiStore } from '@/stores/uiStore';
 import { CommandButton } from './CommandButton';
 import { EditingGuide } from './EditingGuide';
 import { MAX_ZOOM } from './zoom';
+
+const readLevels = () => usePlaybackStore.getState().getLevels();
 
 interface Props {
   project: Project;
@@ -23,6 +28,7 @@ interface Props {
 
 export function TransportBar({ project, duration, clockRef, onStart, onSetEdge, view }: Props) {
   const status = usePlaybackStore((state) => state.status);
+  const recording = useRecordingStore((state) => state.status);
   const active = status !== 'stopped';
   const empty = duration === 0;
   const { snapToGrid, setSnapToGrid } = useUiStore();
@@ -38,11 +44,26 @@ export function TransportBar({ project, duration, clockRef, onStart, onSetEdge, 
         <button
           type="button"
           aria-label={active ? 'Pause' : 'Play'}
-          disabled={empty}
+          disabled={empty || recording !== 'idle'}
           className={buttonClass('primary', 'icon')}
           onClick={() => usePlaybackStore.getState().toggle()}
         >
           {active ? <Pause size={16} aria-hidden="true" /> : <Play size={16} aria-hidden="true" />}
+        </button>
+      </Tip>
+      <Tip label={recording === 'idle' ? 'Record from the microphone (R)' : 'Stop recording (R)'}>
+        <button
+          type="button"
+          aria-label={recording === 'idle' ? 'Record' : 'Stop recording'}
+          disabled={recording === 'starting' || recording === 'saving'}
+          className={buttonClass(recording === 'idle' ? 'ghost' : 'danger', 'icon')}
+          onClick={() => toggleRecording(project.id)}
+        >
+          {recording === 'idle' ? (
+            <Circle size={15} aria-hidden="true" className="fill-danger text-danger" />
+          ) : (
+            <Square size={14} aria-hidden="true" className="fill-current" />
+          )}
         </button>
       </Tip>
       <p className="ml-2 tabular-nums">
@@ -70,6 +91,7 @@ export function TransportBar({ project, duration, clockRef, onStart, onSetEdge, 
         ))}
       </div>
       <div className="ml-auto flex items-center gap-1">
+        <LevelBar label="Mix level" active={active} read={readLevels} className="mr-2 w-32" />
         <Tip label="Snap to the time grid">
           <button
             type="button"

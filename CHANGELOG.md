@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.6.0 (2026-12-23), Phase 6: effects, recording and analysis
+
+- 15 effects for tracks and the whole mix, adjustable while playing
+- Clip volume, normalize, speed and pitch
+- Microphone recording onto the timeline, with pause, play along and a level meter
+- Sound analysis: spectrum, spectrogram, loudness, clipping, pauses and tempo
+- Project format version 4. Older projects are converted when opened
+
 ## 0.5.0 (2026-12-23), Phase 5: multitrack audio
 
 - Up to 32 audio tracks that can be named, reordered and deleted

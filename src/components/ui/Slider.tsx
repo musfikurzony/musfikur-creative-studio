@@ -16,7 +16,7 @@ interface Props {
   /** Called once the user lets go. The slider keeps its own value until this is done. */
   onCommit(value: number): Promise<unknown>;
   /** Where the coloured part starts. Defaults to the left end. */
-  origin?: number;
+  origin?: number | undefined;
   className?: string;
 }
 

@@ -10,7 +10,7 @@ import { micros } from '../time/micros';
 import * as edit from './edit';
 import { fadeGain } from './fade';
 import { findAudioTrack } from './tracks';
-import { clipEnd, timelineDuration, type Clip } from './timeline';
+import { clipEnd, sourceLength, timelineDuration, type Clip } from './timeline';
 
 const S = 1_000_000;
 const base = addAssets(createProject('Demo', defaultSettings()), [
@@ -178,6 +178,8 @@ it('keeps every rule through thousands of random edits', () => {
         fadeOut: () => edit.fade(project, target, 'fadeOut'),
         crossfade: () => edit.crossfade(project, target),
         join: () => edit.join(project, target),
+        speed: () => edit.setSpeed(project, clip.id, 0.5 + random(2)),
+        level: () => edit.setClipSound(project, clip.id, { gain: Math.round(random(6)) }),
         trimToRange: () => edit.trimToRange(project, range(project, from, from + 2)),
       };
       const names = Object.keys(commands);
@@ -197,7 +199,8 @@ it('keeps every rule through thousands of random edits', () => {
         expect(c.duration, context).toBeGreaterThan(0);
         expect(c.start, context).toBeGreaterThanOrEqual(0);
         expect(c.sourceStart, context).toBeGreaterThanOrEqual(0);
-        expect(c.sourceStart + c.duration, context).toBeLessThanOrEqual(lengths[c.assetId ?? ''] ?? 0);
+        // Cuts at other speeds are rounded to whole microseconds.
+        expect(c.sourceStart + sourceLength(c), context).toBeLessThanOrEqual((lengths[c.assetId ?? ''] ?? 0) + 5);
         expect(c.fadeIn + c.fadeOut, context).toBeLessThanOrEqual(c.duration);
         const [next, afterNext] = [after[i + 1], after[i + 2]];
         if (next) expect(clipEnd(c), context).toBeLessThan(clipEnd(next));
@@ -208,5 +211,27 @@ it('keeps every rule through thousands of random edits', () => {
     }
     expect(parseProject(project)).toEqual(project);
   }
-  expect(Object.keys(done)).toHaveLength(14);
+  expect(Object.keys(done)).toHaveLength(16);
+});
+
+it('changes speed and moves what follows', () => {
+  const project = add(base, 'a', 'b');
+  const [first, second] = lane(project);
+  const fast = lane(edit.setSpeed(project, first?.id ?? '', 2).project);
+  expect(fast.map((c) => [c.start / S, c.duration / S])).toEqual([[0, 5], [5, 4]]);
+  expect(fast[1]?.id).toBe(second?.id);
+  // Cut in half, both pieces still use their own part of the file and can be joined again.
+  const cut = edit.split({ ...project, clips: fast }, undefined, 2 * S).project;
+  expect(lane(cut).slice(0, 2).map((c) => [c.sourceStart / S, c.duration / S])).toEqual([[0, 2], [4, 3]]);
+  expect(lane(edit.join(cut, { clipId: first?.id ?? '' }).project)).toHaveLength(2);
+});
+
+it('places a recording without disturbing other sounds', () => {
+  const project = add(base, 'a');
+  const beside = edit.placeRecording(project, 'b', 12 * S, S / 10).project;
+  expect(beside.tracks).toHaveLength(1);
+  expect(lane(beside)[1]).toMatchObject({ start: 12 * S, duration: 3.9 * S, sourceStart: S / 10 });
+  const over = edit.placeRecording(project, 'b', 3 * S, 0).project;
+  expect(over.tracks.map((t) => t.name)).toEqual(['Audio 1', 'Audio 2']);
+  expect(lane(over)).toHaveLength(1);
 });

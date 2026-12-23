@@ -114,6 +114,19 @@ new page before its new scripts. By default Pages answers a missing script with 
 would keep that wrong answer. So `_redirects` lists the app's addresses, `404.html` covers everything else (both are copies of the page made at build time), and files use
 Pages' default caching (checked on each visit). **A new top-level address must be added to `public/_redirects`.**
 
+**Effects are our own code, and the same code runs everywhere.** `core/dsp` is plain TypeScript without browser parts. It runs in an
+AudioWorklet during playback, and in a Web Worker for analysis and export, so an export sounds like the preview. The
+browser's own effect nodes differ between browsers and cannot run in a worker. Inner loops avoid destructuring and new objects, because
+garbage collection in the audio thread is heard as crackling.
+
+**Effects that need to look ahead delay everything else.** The limiter and noise reduction output late. The other tracks
+wait the same time, so tracks stay together. Unknown effect types from a newer version are kept, but not heard.
+
+**Speed and pitch belong to the clip.** A clip's duration is its length on the timeline. It uses duration × speed of its file.
+
+**Recordings line up with what was heard.** The recording and playback share one audio clock. The output and input delays that
+the browser reports are subtracted, so playing along lands in time. Samples are packed into blobs while recording, which browsers can move to disk.
+
 ## Changes from the original specification
 
 | Specification | Now | Reason |

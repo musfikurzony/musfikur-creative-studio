@@ -9,6 +9,7 @@ import { formatTimecode } from '@/core/time/format';
 import { micros, microsToSeconds, secondsToMicros, type Micros } from '@/core/time/micros';
 import { useEditorStore } from '@/stores/editorStore';
 import { usePlaybackStore } from '@/stores/playbackStore';
+import { useRecordingStore } from '@/stores/recordingStore';
 import { useWaveformStore } from '@/stores/waveformStore';
 import { audibleClipsOf } from './audible';
 import { applyEdit } from './editCommands';
@@ -21,7 +22,7 @@ import { useTimelineView } from './useTimelineView';
 
 /** The project's timeline with its playback controls. `empty` is shown while there are no clips. */
 export function Timeline({ project, empty }: { project: Project; empty: ReactNode }) {
-  const { clips, tracks, assets, id: projectId } = project;
+  const { clips, tracks, effects, assets, id: projectId } = project;
   const duration = timelineDuration(project);
   const [draftDuration, setDraftDuration] = useState(duration);
   const view = useTimelineView(microsToSeconds(duration), microsToSeconds(micros(Math.max(duration, draftDuration))));
@@ -52,9 +53,14 @@ export function Timeline({ project, empty }: { project: Project; empty: ReactNod
 
   useEffect(() => usePlaybackStore.getState().setClips(audibleClipsOf({ clips, tracks })), [clips, tracks]);
   useEffect(() => usePlaybackStore.getState().setTracks(tracks), [tracks]);
+  useEffect(() => usePlaybackStore.getState().setEffects(effects, tracks), [effects, tracks]);
   useEffect(
     () => () => {
-      usePlaybackStore.getState().dispose();
+      const { status: recording, stop } = useRecordingStore.getState();
+      const { dispose } = usePlaybackStore.getState();
+      // Leaving while recording keeps what was recorded.
+      if (recording === 'idle') dispose();
+      else void stop().finally(dispose);
       useWaveformStore.getState().clear();
       useEditorStore.getState().selectClip(undefined);
     },

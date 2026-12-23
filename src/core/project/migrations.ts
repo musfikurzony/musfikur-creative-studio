@@ -20,6 +20,12 @@ const migrations: Record<number, Migration> = {
     if (!Array.isArray(tracks)) return project;
     return { ...project, tracks: tracks.map((track: object) => ({ volume: 0, pan: 0, ...track })) };
   },
+  // Clips have their own level, speed and pitch.
+  3: (project) => {
+    const { clips } = project;
+    if (!Array.isArray(clips)) return project;
+    return { ...project, clips: clips.map((clip: object) => ({ gain: 0, speed: 1, keepPitch: true, pitch: 0, ...clip })) };
+  },
 };
 
 export type UnreadableReason = 'damaged' | 'too-new';

@@ -40,6 +40,7 @@ export function removeTrack(project: Project, trackId: string): EditResult {
       ...project,
       tracks: project.tracks.filter((t) => t.id !== trackId),
       clips: project.clips.filter((clip) => clip.trackId !== trackId),
+      effects: project.effects.filter((effect) => effect.targetId !== trackId),
     },
   };
 }

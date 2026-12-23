@@ -3,6 +3,8 @@ import type { Project } from '@/core/project/schema';
 import { MICROS_PER_SECOND, type Micros } from '@/core/time/micros';
 import { useEditorStore } from '@/stores/editorStore';
 import { usePlaybackStore } from '@/stores/playbackStore';
+import { toggleRecording } from '@/features/recording/recordShortcut';
+import { useRecordingStore } from '@/stores/recordingStore';
 import { runCommand } from './editCommands';
 
 interface Options {
@@ -24,6 +26,15 @@ export function useTimelineKeys({ project, duration, seek, setEdge, zoomIn, zoom
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.altKey || event.defaultPrevented || isTyping(event)) return;
+      const key = event.key.length === 1 ? event.key.toLowerCase() : event.key;
+      const control = event.ctrlKey || event.metaKey;
+      if (key === 'r' && !control) {
+        event.preventDefault();
+        if (!event.repeat) toggleRecording(project.id);
+        return;
+      }
+      // Jumping or editing would pull the project away from under the recording.
+      if (useRecordingStore.getState().status !== 'idle') return;
       const target = event.target instanceof Element ? event.target : document.body;
       // Resizing a panel with the arrow keys must not move the playhead as well.
       if (target.closest('[role=separator]')) return;
@@ -56,8 +67,6 @@ export function useTimelineKeys({ project, duration, seek, setEdge, zoomIn, zoom
         ']': () => setEdge('end'),
         Escape: () => selectClip(undefined),
       };
-      const control = event.ctrlKey || event.metaKey;
-      const key = event.key.length === 1 ? event.key.toLowerCase() : event.key;
       const mayRepeat = ['ArrowLeft', 'ArrowRight', '+', '=', '-'].includes(key);
       const action = control ? withControl[key] : duration > 0 ? plain[key] : undefined;
       if (!action) return;

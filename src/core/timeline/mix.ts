@@ -22,3 +22,15 @@ export function mixTracks(tracks: readonly Track[]): Map<string, TrackMix> {
     }),
   );
 }
+
+/** Applies volume and pan to stereo sound in place, with the same rule as the browser's StereoPannerNode. */
+export function panStereo(left: Float32Array, right: Float32Array, pan: number, gain: number): void {
+  const x = ((pan <= 0 ? pan + 1 : pan) * Math.PI) / 2;
+  const [cos, sin] = [Math.cos(x), Math.sin(x)];
+  for (let i = 0; i < left.length; i++) {
+    const l = left[i] as number;
+    const r = right[i] as number;
+    left[i] = gain * (pan <= 0 ? l + r * cos : l * cos);
+    right[i] = gain * (pan <= 0 ? r * sin : r + l * sin);
+  }
+}

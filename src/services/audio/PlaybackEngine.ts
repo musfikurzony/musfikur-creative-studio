@@ -1,8 +1,13 @@
 import { clipEnd, type Clip } from '@/core/timeline/timeline';
 import { micros, microsToSeconds, secondsToMicros, type Micros } from '@/core/time/micros';
 import type { TrackMix } from '@/core/timeline/mix';
+import { chainLatency, isHeard, type EffectSettings } from '@/core/dsp/EffectChain';
+import { MASTER, type Effect } from '@/core/timeline/effects';
 import { ClipStream } from './ClipStream';
+import { LevelMeter, type Levels } from './LevelMeter';
 import type { AudioReader } from './openAudio';
+import { loadWorklet } from './worklet/loadWorklet';
+import { EFFECTS_PROCESSOR, type EffectsMessage, type EffectsOptions } from './worklet/protocol';
 
 export type PlaybackStatus = 'stopped' | 'starting' | 'playing';
 
@@ -22,14 +27,29 @@ interface Session {
   startTime: number;
   from: Micros;
   output: GainNode;
+  /** Where the tracks come together, before the effects on the whole mix. */
+  input: AudioNode;
+  plan: EffectPlan;
+  effects: Map<string, AudioWorkletNode>;
   tracks: Map<string, TrackChannel>;
   streams: Set<ClipStream>;
   sources: Set<AudioBufferSourceNode>;
   stopped: boolean;
 }
 
+/** Which effects run and how late they make the sound. Playback restarts when this changes. */
+interface EffectPlan {
+  /** By track. A track without an entry goes straight to the mix. */
+  waits: Map<string, number>;
+  /** In samples. */
+  latency: number;
+  key: string;
+}
+
 /** Where the clips of one track come together. */
 interface TrackChannel {
+  /** Where clips connect. */
+  entry: AudioNode | undefined;
   gain: GainNode;
   panner: StereoPannerNode;
 }
@@ -50,6 +70,9 @@ export class PlaybackEngine {
   private context: AudioContext | undefined;
   private clips: readonly Clip[] = [];
   private mix: ReadonlyMap<string, TrackMix> = new Map();
+  private effects: readonly Effect[] = [];
+  private trackIds: readonly string[] = [];
+  private meter: LevelMeter | undefined;
   private duration = micros(0);
   private position = micros(0);
   private session: Session | undefined;
@@ -76,6 +99,65 @@ export class PlaybackEngine {
     else this.position = this.clamp(this.position);
   }
 
+  /** Changes effects. Moving a slider is heard at once. Adding or removing one restarts the sound where it is. */
+  setEffects(effects: readonly Effect[], trackIds: readonly string[]): void {
+    this.effects = effects;
+    this.trackIds = trackIds;
+    const { session, context } = this;
+    if (!session || !context) return;
+    if (this.planEffects(context.sampleRate).key !== session.plan.key) {
+      void this.restart(this.getPosition());
+      return;
+    }
+    for (const [targetId, node] of session.effects) node.port.postMessage({ type: 'update', effects: this.effectsOn(targetId) } satisfies EffectsMessage);
+  }
+
+  /** Whether there is nothing left to play from here. */
+  isAtEnd(): boolean {
+    return this.getPosition() >= this.duration;
+  }
+
+  /** How loud the sound is right now. Undefined before anything was played. */
+  getLevels(): Levels | undefined {
+    return this.session ? this.meter?.read() : undefined;
+  }
+
+  /** For recording along: when a moment on the audio clock is heard, and where the timeline is then. */
+  positionAt(contextTime: number): number | undefined {
+    const { session, context } = this;
+    if (!session || !context || !Number.isFinite(session.startTime)) return undefined;
+    return session.from + (contextTime - (context.outputLatency || 0) - session.plan.latency / context.sampleRate - session.startTime) * 1e6;
+  }
+
+  private effectsOn(targetId: string): EffectSettings[] {
+    return this.effects.filter((effect) => effect.targetId === targetId).map(({ id, type, enabled, params }) => ({ id, type, enabled, params }));
+  }
+
+  private planEffects(sampleRate: number): EffectPlan {
+    const latencies = this.trackIds.map((id) => ({ id, latency: chainLatency(this.effectsOn(id), sampleRate), used: this.effectsOn(id).some(isHeard) }));
+    const latest = Math.max(0, ...latencies.map(({ latency }) => latency));
+    // Every track waits for the slowest one, so they stay together.
+    const waits = new Map(latencies.filter(({ latency, used }) => used || latency < latest).map(({ id, latency }) => [id, latest - latency]));
+    const master = this.effectsOn(MASTER);
+    if (master.some(isHeard)) waits.set(MASTER, 0);
+    const latency = latest + chainLatency(master, sampleRate);
+    return { waits, latency, key: JSON.stringify([[...waits], latency]) };
+  }
+
+  /** The effects of a track as one node, or undefined when the sound can go straight on. */
+  private effectsNode(targetId: string, session: Session, context: AudioContext): AudioWorkletNode | undefined {
+    const wait = session.plan.waits.get(targetId);
+    if (wait === undefined) return undefined;
+    const node = new AudioWorkletNode(context, EFFECTS_PROCESSOR, {
+      outputChannelCount: [2],
+      channelCount: 2,
+      channelCountMode: 'explicit',
+      processorOptions: { effects: this.effectsOn(targetId), wait } satisfies EffectsOptions,
+    });
+    session.effects.set(targetId, node);
+    return node;
+  }
+
   /** Changes volume, pan, mute and solo without interrupting playback. */
   setMix(mix: ReadonlyMap<string, TrackMix>): void {
     this.mix = mix;
@@ -92,26 +174,30 @@ export class PlaybackEngine {
     return this.mix.get(trackId) ?? { gain: 1, pan: 0 };
   }
 
-  private channelFor(trackId: string, session: Session, context: AudioContext): GainNode {
+  private channelFor(trackId: string, session: Session, context: AudioContext): AudioNode {
     let channel = session.tracks.get(trackId);
     if (!channel) {
       const { gain, pan } = this.mixOf(trackId);
       channel = {
+        entry: undefined,
         gain: new GainNode(context, { gain }),
         // Always stereo, so that mono sounds in the middle are not turned down.
         panner: new StereoPannerNode(context, { pan, channelCount: 2, channelCountMode: 'explicit' }),
       };
-      channel.gain.connect(channel.panner).connect(session.output);
+      channel.gain.connect(channel.panner).connect(session.input);
+      const effects = this.effectsNode(trackId, session, context);
+      effects?.connect(channel.gain);
+      channel.entry = effects ?? channel.gain;
       session.tracks.set(trackId, channel);
     }
-    return channel.gain;
+    return channel.entry ?? channel.gain;
   }
 
   /** What is being heard right now, allowing for the delay of speakers and headphones. */
   getPosition(): Micros {
     const { session, context } = this;
     if (!session || !context || !Number.isFinite(session.startTime)) return this.position;
-    const elapsed = context.currentTime - (context.outputLatency || 0) - session.startTime;
+    const elapsed = context.currentTime - (context.outputLatency || 0) - session.plan.latency / context.sampleRate - session.startTime;
     return this.clamp(micros(session.from + Math.max(0, secondsToMicros(elapsed))));
   }
 
@@ -138,6 +224,7 @@ export class PlaybackEngine {
     for (const id of [...this.readers.keys()]) this.closeReader(id);
     void this.context?.close();
     this.context = undefined;
+    this.meter = undefined;
   }
 
   private clamp(position: Micros): Micros {
@@ -154,22 +241,34 @@ export class PlaybackEngine {
     const context = this.getContext();
     const output = new GainNode(context, { gain: 0 });
     output.connect(context.destination);
-    const session: Session = { startTime: Infinity, from, output, tracks: new Map(), streams: new Set(), sources: new Set(), stopped: false };
+    this.meter ??= new LevelMeter(context);
+    this.meter.listenTo(output);
+    const plan = this.planEffects(context.sampleRate);
+    const session: Session = { startTime: Infinity, from, output, input: output, plan, effects: new Map(), tracks: new Map(), streams: new Set(), sources: new Set(), stopped: false };
     this.session = session;
     this.events.onStatus('starting');
 
     // Must be asked for right away: browsers only allow sound in direct response to a click or key.
     const resumed = context.resume();
+    const worklet = plan.waits.size > 0 ? loadWorklet(context) : undefined;
     const heard = this.clips.filter((clip) => clip.assetId !== null && clipEnd(clip) > from);
     const opening = heard.map((clip) => this.openClip(clip, session));
     // Have the first sound ready before starting the clock, or its beginning would be cut off.
     const first = opening.filter((_, index) => (heard[index] as Clip).start <= from);
-    await Promise.all([resumed, ...first.map(async (clip) => (await clip)?.primed)]);
+    await Promise.all([resumed, worklet, ...first.map(async (clip) => (await clip)?.primed)]);
     if (session.stopped) return;
 
+    const master = this.effectsNode(MASTER, session, context);
+    if (master) {
+      master.connect(output);
+      session.input = master;
+    }
+    // Every track exists from the start, so that echoes keep ringing between clips.
+    for (const id of plan.waits.keys()) if (id !== MASTER) this.channelFor(id, session, context);
     session.startTime = Math.ceil((context.currentTime + START_DELAY_SECONDS) * context.sampleRate) / context.sampleRate;
-    output.gain.setValueAtTime(0, session.startTime);
-    output.gain.linearRampToValueAtTime(1, session.startTime + FADE_SECONDS);
+    const audible = session.startTime + plan.latency / context.sampleRate;
+    output.gain.setValueAtTime(0, audible);
+    output.gain.linearRampToValueAtTime(1, audible + FADE_SECONDS);
     this.events.onStatus('playing');
     this.watchForEnd(session, context);
     for (const [index, clip] of heard.entries()) void this.schedule(clip, opening[index], session, context);
@@ -280,10 +379,17 @@ export class PlaybackEngine {
     session.output.gain.cancelScheduledValues(now);
     session.output.gain.setTargetAtTime(0, now, FADE_SECONDS / 3);
     for (const source of session.sources) source.stop(now + FADE_SECONDS * 2);
-    setTimeout(() => session.output.disconnect(), 200);
+    setTimeout(() => {
+      session.output.disconnect();
+      for (const node of session.effects.values()) {
+        node.port.postMessage({ type: 'stop' } satisfies EffectsMessage);
+        node.disconnect();
+      }
+    }, 200);
   }
 
-  private getContext(): AudioContext {
+  /** Shared with the recorder, so that recordings and playback run on the same clock. */
+  getContext(): AudioContext {
     this.context ??= new AudioContext({ latencyHint: 'interactive' });
     return this.context;
   }

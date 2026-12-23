@@ -37,24 +37,7 @@ export const WORKSPACES: readonly Workspace[] = [
     summary: 'Record, edit and mix sound across multiple tracks.',
     started: true,
     layout: 'editor',
-    planned: [
-      {
-        title: 'Effects, recording and analysis',
-        phase: 6,
-        items: [
-          'Microphone recording',
-          'Equalizers and filters',
-          'Compressor and limiter',
-          'Noise reduction and gate',
-          'Reverb, echo and delay',
-          'Chorus and flanger',
-          'Pitch, tempo and speed',
-          'Spectrogram',
-          'Loudness and peak levels',
-          'BPM detection',
-        ],
-      },
-    ],
+    planned: [],
   },
   {
     id: 'video',

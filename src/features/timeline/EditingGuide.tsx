@@ -12,12 +12,15 @@ const STEPS = [
   ['Fade', 'Drag the round dots at the top corners of a clip.'],
   ['Tracks', 'Add a track below the others, then drag clips between them. New and pasted sounds go to the track you clicked last.'],
   ['Mix', 'M mutes a track, S plays it alone, and the lock protects it. Double-click a slider to reset it.'],
+  ['Record', 'Press the red dot. The recording starts at the playhead and goes on the current track, or on a new one if there is sound in the way.'],
+  ['Effects', 'Add them to a track or to the whole mix in the Effects panel. Add them while playing to hear the difference.'],
   ['Snap', 'The magnet makes clips stick to the time grid while you drag.'],
   ['Crossfade', 'Drag one clip over the end of another. The part they share blends.'],
 ] as const;
 
 const KEYS = [
   ['Space', 'Play or pause'],
+  ['R', 'Record, or stop and save'],
   ['S', 'Split at the playhead'],
   ['Ctrl+Z, Ctrl+Y', 'Undo, redo'],
   ['Ctrl+X, C, V', 'Cut, copy, paste'],

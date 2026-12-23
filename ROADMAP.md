@@ -9,7 +9,7 @@ Each phase is a tested release. The next one starts only after the current one p
 | **3. Audio playback** | Hear and see sound | **Done** |
 | **4. Audio editing** | Cut, trim, fade, undo | **Done** |
 | **5. Multitrack audio** | Mix several tracks | **Done** |
-| 6. Effects and recording | Shape and capture sound | Effects preview live, and a microphone recording lands on the timeline |
+| **6. Effects and recording** | Shape and capture sound | **Done** |
 | 7. Audio export | Save the mix | An exported WAV matches the timeline's length and content |
 | 8. Video preview | See video on the timeline | Video and audio stay in sync while playing and seeking |
 | 9. Video editing | Cut and transform video | Split, trim, crop and speed show correctly in the preview |

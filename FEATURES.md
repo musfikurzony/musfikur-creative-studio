@@ -70,6 +70,17 @@ Status: **Done** means built and tested. **Planned** means not built.
 | Clips between tracks | By dragging or in the Clip panel |
 | Snap to grid | Follows the zoom level |
 
+## Done (Phase 6)
+
+| Feature | Notes |
+|---|---|
+| Effects | 15, on a track or the whole mix, in any order: graphic and parametric equalizer, high-pass, low-pass, amplify, compressor, limiter, noise gate, reverb, echo, delay, chorus, flanger, stereo width, noise reduction |
+| Live preview | Sliders are heard while dragging. Each effect can be switched off to compare |
+| Clip sound | Volume, normalize, speed from 25% to 400% with or without changing the pitch, and pitch by up to 12 semitones |
+| Recording | Mono or stereo, choice of microphone, pause and continue, play along with the project, hear yourself. Saved as 24-bit WAV |
+| Level meters | For the mix and the microphone, with a light that stays on after clipping |
+| Analysis | Spectrum, spectrogram, peak, RMS, loudness (LUFS), clipping, pauses and tempo, for a clip, a selection or the whole mix |
+
 ## Pending (part of the interface, not built yet)
 
 | Feature | Phase |
@@ -81,7 +92,6 @@ Status: **Done** means built and tested. **Planned** means not built.
 
 | Area | Phase |
 |---|---|
-| Audio effects, recording, analysis | 6 |
 | Audio export | 7 |
 | Video preview and timeline | 8 |
 | Video editing | 9 |

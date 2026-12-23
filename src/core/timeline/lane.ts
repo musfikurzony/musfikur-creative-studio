@@ -1,6 +1,6 @@
 import { createId } from '../project/createProject';
 import { micros, type Micros } from '../time/micros';
-import { clipEnd, type Clip } from './timeline';
+import { clipEnd, sourceLength, type Clip } from './timeline';
 
 /**
  * A lane is the clips of one track, sorted by start time.
@@ -34,7 +34,7 @@ export function resizeClip(clip: Clip, from: number, to: number): Clip {
     ...clip,
     start: micros(clip.start + from),
     duration: micros(to - from),
-    sourceStart: micros(clip.reversed ? clip.sourceStart + clip.duration - to : clip.sourceStart + from),
+    sourceStart: micros(clip.sourceStart + (clip.reversed ? clip.duration - to : from) * clip.speed),
   });
 }
 
@@ -111,8 +111,8 @@ export function nearestStart(others: Lane, duration: number, wanted: number): Mi
 export function edgeLimits(lane: Lane, clip: Clip, sourceDuration: number) {
   const index = lane.indexOf(clip);
   const [beforePrevious, previous, next, afterNext] = [lane[index - 2], lane[index - 1], lane[index + 1], lane[index + 2]];
-  const unusedBefore = clip.sourceStart;
-  const unusedAfter = Math.max(0, sourceDuration - clip.sourceStart - clip.duration);
+  const unusedBefore = Math.floor(clip.sourceStart / clip.speed);
+  const unusedAfter = Math.max(0, Math.floor((sourceDuration - clip.sourceStart - sourceLength(clip)) / clip.speed));
   const end = clipEnd(clip);
   return {
     start: {
@@ -135,12 +135,15 @@ export function edgeLimits(lane: Lane, clip: Clip, sourceDuration: number) {
   };
 }
 
+const SOUND_KEYS = ['gain', 'speed', 'keepPitch', 'pitch'] as const;
+
 /** Whether `second` carries on exactly where `first` stops, in time and in the file. */
 export function continues(first: Clip, second: Clip): boolean {
   if (first.assetId !== second.assetId || first.reversed !== second.reversed || clipEnd(first) !== second.start) return false;
-  return first.reversed
-    ? second.sourceStart + second.duration === first.sourceStart
-    : first.sourceStart + first.duration === second.sourceStart;
+  if (SOUND_KEYS.some((key) => first[key] !== second[key])) return false;
+  const [earlier, later] = first.reversed ? [second, first] : [first, second];
+  // At other speeds than 1, cuts are rounded to whole microseconds.
+  return Math.abs(earlier.sourceStart + sourceLength(earlier) - later.sourceStart) <= (first.speed === 1 ? 0 : 3);
 }
 
 export const joinPair = (first: Clip, second: Clip): Clip =>
@@ -163,3 +166,11 @@ export function withCrossfades(lane: Lane): Clip[] {
     return { ...clip, fadeIn: micros(fadeIn), fadeOut: micros(fadeOut) };
   });
 }
+
+/** Whether the rules at the top of this file hold. */
+export const isValidLane = (lane: Lane): boolean =>
+  lane.every((clip, index) => {
+    const [next, afterNext] = [lane[index + 1], lane[index + 2]];
+    if (next && (next.start <= clip.start || clipEnd(next) <= clipEnd(clip))) return false;
+    return !afterNext || afterNext.start >= clipEnd(clip);
+  });
