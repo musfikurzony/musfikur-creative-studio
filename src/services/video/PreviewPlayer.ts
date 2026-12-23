@@ -189,7 +189,12 @@ export class PreviewPlayer {
     const missing = pictures.some(({ found, failed }) => !found && !failed);
     if (missing) {
       this.waitingSince ??= performance.now();
-      if (performance.now() - this.waitingSince < PATIENCE_MS) return;
+      if (performance.now() - this.waitingSince < PATIENCE_MS) {
+        // The picture on the canvas is an older one.
+        this.canvas.dataset['settled'] = 'false';
+        this.painted = '';
+        return;
+      }
     } else this.waitingSince = undefined;
 
     const exact = pictures.every(({ found, failed }) => failed || found?.exact);
