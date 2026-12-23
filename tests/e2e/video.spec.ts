@@ -73,10 +73,12 @@ test('picture and sound stay together while playing and after jumping', async ({
   await expect.poll(async () => { const value = await number(page); return value > 4 && value < 60; }, { intervals: [20] }).toBe(true);
   await button(page, 'Pause').click();
   // The last frame may still be on its way when the button was pressed. It has to arrive.
-  const due = Math.floor((await seconds(page)) * 30 + 0.02);
-  await expect.poll(() => number(page)).toBe(due);
+  // The clock shows whole milliseconds, and a new frame may begin within the last one.
+  const time = await seconds(page);
+  const due = [Math.floor(time * 30), Math.floor((time + 0.000999) * 30)];
+  await expect.poll(async () => due.includes(await number(page))).toBe(true);
   await settled(page);
-  expect(await number(page)).toBe(due);
+  expect(due).toContain(await number(page));
 });
 
 test('cuts, speed and direction show in the preview without gaps', async ({ page }) => {

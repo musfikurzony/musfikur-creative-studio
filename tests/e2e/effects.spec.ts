@@ -89,6 +89,8 @@ test('colors, color files, blur and green screen change the picture', async ({ p
   await set(page, 'Strength', 'Home');
   await near(page, 0.25, 0.3, [255, 0, 0]);
   await button(page, 'Undo').click();
+  // Shown once it is saved.
+  await near(page, 0.25, 0.3, [0, 255, 255]);
   await page.reload();
   await near(page, 0.25, 0.3, [0, 255, 255]);
   await clips(page).locator('[data-clip-button]').click();

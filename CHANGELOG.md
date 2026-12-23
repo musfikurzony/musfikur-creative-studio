@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.11.1 (2026-12-23)
+
+- Small text in the preview is no longer moved onto whole pixels, so it matches the finished picture more closely
+
 ## 0.11.0 (2026-12-23), Phase 11: sound with picture
 
 - Volume points on clips, which can be dragged on the timeline

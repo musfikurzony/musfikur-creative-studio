@@ -29,6 +29,7 @@ export class TextFrame implements PictureFrame {
     if (!measuring) throw new Error('Text can’t be drawn by this browser.');
     const context = measuring;
     context.font = fontOf(style, size);
+    context.textRendering = 'geometricPrecision';
     const measure = (text: string) => context.measureText(text).width;
     const lines = wrapText(style.content, style.width * canvas.width, measure);
     const widths = lines.map(measure);
@@ -74,6 +75,8 @@ export class TextFrame implements PictureFrame {
       context.globalAlpha = 1;
     }
     context.font = fontOf(style, size);
+    // Without this, small letters are moved onto whole pixels and the preview differs from the finished picture.
+    context.textRendering = 'geometricPrecision';
     context.textBaseline = 'alphabetic';
     context.lineJoin = 'round';
     let left = Math.round(this.written * this.lines.reduce((sum, { text }) => sum + text.length, 0));
