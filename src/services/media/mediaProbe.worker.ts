@@ -1,26 +1,10 @@
 /// <reference lib="webworker" />
-import {
-  ADTS,
-  BlobSource,
-  CanvasSink,
-  FLAC,
-  Input,
-  MATROSKA,
-  MP3,
-  MP4,
-  OGG,
-  QTFF,
-  WAVE,
-  WEBM,
-  type InputVideoTrack,
-} from 'mediabunny';
+import { BlobSource, CanvasSink, Input, type InputVideoTrack } from 'mediabunny';
 import type { MediaDetails } from '@/core/media/schema';
 import { SNIFF_BYTES, sniffMedia } from '@/core/media/sniff';
 import { secondsToMicros } from '@/core/time/micros';
+import { MEDIA_FORMATS } from './formats';
 import type { ProbeFailure, ProbeResponse, ProbeResult } from './protocol';
-
-// Named one by one: "all formats" would include HLS playlists, which can point to other files and sites.
-const FORMATS = [MP4, QTFF, WEBM, MATROSKA, WAVE, MP3, FLAC, OGG, ADTS];
 
 const THUMBNAIL_SIZE = 480;
 const FINGERPRINT_CHUNK = 1024 * 1024;
@@ -81,7 +65,7 @@ async function probeImage(file: Blob, mimeType: string): Promise<Omit<ProbeResul
 }
 
 async function probeAudioVideo(file: Blob): Promise<Omit<ProbeResult, 'fingerprint'>> {
-  const input = new Input({ source: new BlobSource(file), formats: FORMATS });
+  const input = new Input({ source: new BlobSource(file), formats: MEDIA_FORMATS });
   try {
     if (!(await input.canRead())) throw new ProbeError('unsupported');
     const video = await input.getPrimaryVideoTrack();

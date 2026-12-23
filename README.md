@@ -3,8 +3,8 @@
 Create. Edit. Visualize.
 
 A browser-based audio and video editor, built one tested milestone at a time.
-**Current release: Phase 2, the media library.** You can create projects and import audio, video and images. Editing tools are
-not built yet.
+**Current release: Phase 3, audio playback.** You can create projects, import media, put audio on a timeline, see its waveform and
+play it. Editing tools are not built yet.
 See [FEATURES.md](FEATURES.md) for what works today and [ROADMAP.md](ROADMAP.md) for what comes next.
 
 ## Run it on your Windows computer

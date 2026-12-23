@@ -18,7 +18,7 @@ export function DashboardPage() {
       <title>Musfikur Creative Studio</title>
       <h1 className="font-wide text-[clamp(1.75rem,4vw,2.5rem)] leading-tight">Create. Edit. Visualize.</h1>
       <p className="mt-2 max-w-[62ch] text-muted">
-        Create projects and collect your audio, video and images. Editing tools arrive in later releases, and each workspace shows
+        Collect your media, put audio on a timeline and play it. Editing tools arrive in later releases, and each workspace shows
         what’s planned.
       </p>
       <div className="mt-8 grid gap-10 lg:grid-cols-[minmax(0,1fr)_300px] lg:gap-12">

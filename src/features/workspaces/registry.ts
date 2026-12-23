@@ -21,6 +21,8 @@ export interface Workspace {
   layout: 'editor' | 'page';
   /** What is still to come. Empty once the workspace is finished. */
   planned: PlannedGroup[];
+  /** Some of the workspace can be used already. */
+  started?: boolean;
 }
 
 const NEUTRAL = 'var(--color-ink)';
@@ -33,9 +35,9 @@ export const WORKSPACES: readonly Workspace[] = [
     icon: AudioLines,
     accent: 'var(--color-audio)',
     summary: 'Record, edit and mix sound across multiple tracks.',
+    started: true,
     layout: 'editor',
     planned: [
-      { title: 'Playback and waveform', phase: 3, items: ['Playback', 'Waveforms', 'Playhead', 'Timeline zoom'] },
       {
         title: 'Audio editing',
         phase: 4,
@@ -164,11 +166,12 @@ export const findWorkspace = (id: string | undefined): Workspace | undefined => 
 export const workspacePath = (workspace: WorkspaceId, projectId?: string): string =>
   projectId ? `/projects/${projectId}/${workspace}` : `/workspaces/${workspace}`;
 
-/** "Ready to use", or when the rest is planned. */
-export const availability = ({ planned }: Workspace): string => {
+/** Whether there is something to use yet, and when the rest is planned. */
+export const availability = ({ planned, started }: Workspace): string => {
   if (planned.length === 0) return 'Ready to use';
   const phases = [...new Set(planned.map((group) => group.phase))];
   if (phases.length === 1) return `Planned for Phase ${phases[0]}`;
+  const prefix = started ? 'Playback works. More in' : 'Planned for';
   const [first, last] = [Math.min(...phases), Math.max(...phases)];
-  return `Planned for Phases ${first}${last - first === phases.length - 1 && phases.length > 2 ? '–' : ' and '}${last}`;
+  return `${prefix} Phases ${first}${last - first === phases.length - 1 && phases.length > 2 ? '–' : ' and '}${last}`;
 };

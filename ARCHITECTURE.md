@@ -8,13 +8,16 @@ src/
     time/          Integer microseconds and frame conversion
     project/       Schema, migrations, presets, create and duplicate
     media/         File recognition and media details
+    audio/         Waveforms and sample rate conversion
+    timeline/      Clips and the time ruler
     capabilities/  Browser feature detection
   services/      Talks to the outside world
     storage/       The database, and one repository each for projects and media
     media/         Web Worker that reads imported files
+    audio/         Decoding, the playback engine, the waveform worker
     backup/        The .mcsproj backup format
   stores/        Zustand. Connects services to the screen
-  features/      Screens: dashboard, projects, media, workspaces
+  features/      Screens: dashboard, projects, media, timeline, workspaces
   components/ui/ Shared buttons, fields, dialogs
   app/           Router, page frame, error screens
 tests/e2e/       Browser tests
@@ -38,7 +41,7 @@ adding a step to `migrations.ts`. A project from a newer app is refused, not gue
 and never deleted.
 
 **Tracks, clips, effects and the rest are defined but unused.** They exist so the format is complete. Expect to refine
-them through migrations when Phases 3 to 10 use them.
+them through migrations when later phases use them. Phase 3 uses audio tracks and clips.
 
 **Edits never touch media.** Projects refer to media by asset ID. Media files live in their own store.
 
@@ -62,6 +65,22 @@ large video would take too long. Two different files matching by accident is not
 **Backups use a simple container, not ZIP.** A JSON description followed by the files. It can be written and read without
 loading media into memory, and has no 4 GB limit. The layout is described in `services/backup/projectBackup.ts`. Opening
 one always creates a new project and never replaces anything.
+
+**The audio clock is the only clock.** The playhead asks the engine where the sound is, allowing for the delay of the speakers.
+Video must follow the same clock from Phase 8. The playhead is drawn directly, not through React, because it moves on every frame.
+
+**Sound is streamed, not loaded.** `ClipStream` decodes quarter-second blocks, and `PlaybackEngine` schedules them three seconds
+ahead on exact sample positions. An hour of audio therefore needs no more memory than a minute. Three seconds covers
+background tabs, where timers run only once a second.
+
+**We convert sample rates ourselves.** Browsers convert each block separately, which leaves clicks where blocks meet.
+`StreamResampler` keeps its state between blocks, so the result is the same however the sound is divided.
+
+**Decoding uses WebCodecs, with a fallback.** Where a browser cannot decode a format that way, `decodeAudioData` loads the whole
+file, up to 15 minutes. The browser tests do not cover this fallback.
+
+**Waveforms are a cache.** Each stores the lowest and highest of every 128 samples. Coarser levels are derived in memory. They can
+always be made again, so they are not part of backups, and failing to save one is not an error.
 
 **The address decides which project is open.** `/projects/:id/:workspace`. Refresh, back and separate tabs all work.
 

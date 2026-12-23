@@ -4,7 +4,7 @@ import { findWorkspace, availability, WORKSPACES } from './registry';
 it('has six workspaces', () => expect(WORKSPACES).toHaveLength(6));
 
 it.each([
-  ['audio', 'Planned for Phases 3–6'],
+  ['audio', 'Playback works. More in Phases 4–6'],
   ['ai', 'Planned for Phase 14'],
   ['media', 'Ready to use'],
   ['export', 'Planned for Phases 7 and 13'],

@@ -32,6 +32,18 @@ Status: **Done** means built and tested. **Planned** means not built.
 | Storage use | Library size and free space |
 | Project backup | Save and open a `.mcsproj` file with the project and its media |
 
+## Done (Phase 3)
+
+| Feature | Notes |
+|---|---|
+| Audio timeline | Add a project's audio files one after another on one track. Remove a clip. Saved with the project |
+| Playback | Play, pause, jump and scrub. Decoded a few seconds ahead, so long files start quickly |
+| Seamless joins | No gaps or clicks between blocks or neighbouring clips, also when sample rates differ |
+| Waveforms | Mono and stereo, made in a Web Worker and saved on the device |
+| Playhead and clock | Follow the sound itself, and the view turns pages while playing |
+| Zoom | Buttons, `Ctrl` + mouse wheel, and Fit |
+| Playback keys | `Space`, `Home`, `End`, arrows (`Shift` for 5 seconds), `+`, `-`, `Delete` |
+
 ## Pending (part of the interface, not built yet)
 
 | Feature | Phase |
@@ -46,7 +58,6 @@ Status: **Done** means built and tested. **Planned** means not built.
 
 | Area | Phase |
 |---|---|
-| Audio playback and waveforms | 3 |
 | Audio editing | 4 |
 | Multitrack audio | 5 |
 | Audio effects, recording, analysis | 6 |

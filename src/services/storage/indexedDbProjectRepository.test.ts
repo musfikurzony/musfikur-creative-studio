@@ -92,7 +92,7 @@ describe('IndexedDB project repository', () => {
     v1.close();
     expect(await repository.get(project.id)).toEqual(project);
     const upgraded = await openDB(dbName);
-    expect([...upgraded.objectStoreNames]).toEqual(['media', 'mediaFiles', 'projects', 'thumbnails']);
+    expect([...upgraded.objectStoreNames]).toEqual(['media', 'mediaFiles', 'projects', 'thumbnails', 'waveforms']);
     upgraded.close();
   });
 });

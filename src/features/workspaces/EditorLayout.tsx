@@ -8,12 +8,16 @@ import {
   usePanelRef,
   type PanelImperativeHandle,
 } from 'react-resizable-panels';
+import { Link } from 'react-router';
 import { buttonClass } from '@/components/ui/buttonStyles';
+import { StateMessage } from '@/components/ui/StateMessage';
 import { Tip } from '@/components/ui/Tip';
 import type { Project } from '@/core/project/schema';
+import { ProjectSounds } from '@/features/timeline/ProjectSounds';
+import { Timeline } from '@/features/timeline/Timeline';
 import { PlannedFeatures } from './PlannedFeatures';
 import { ProjectProperties } from './ProjectProperties';
-import type { Workspace } from './registry';
+import { workspacePath, type Workspace } from './registry';
 import { useMediaQuery } from './useMediaQuery';
 
 interface Props {
@@ -21,7 +25,7 @@ interface Props {
   project: Project | undefined;
 }
 
-/** Tools, preview, properties and timeline. Resizable on large screens, stacked on small ones. */
+/** Tools, stage, properties and timeline. Resizable on large screens, stacked on small ones. */
 export function EditorLayout(props: Props) {
   return useMediaQuery('(min-width: 1024px)') ? <DesktopEditor {...props} /> : <StackedEditor {...props} />;
 }
@@ -39,110 +43,130 @@ function DesktopEditor({ workspace, project }: Props) {
     setCollapsed((state) => (state[side] === isCollapsed ? state : { ...state, [side]: isCollapsed }));
   };
 
+  // Sound has no picture to preview, so in Audio Studio the timeline is the stage.
+  const timelineIsStage = workspace.id === 'audio';
+  const upper = (
+    <Group
+      orientation="horizontal"
+      className="h-full min-h-0 flex-1"
+      defaultLayout={columns.defaultLayout}
+      onLayoutChanged={columns.onLayoutChanged}
+    >
+      <Panel
+        id="tools"
+        panelRef={left}
+        onResize={track('left', left)}
+        collapsible
+        defaultSize={270}
+        minSize={200}
+        maxSize={420}
+        groupResizeBehavior="preserve-pixel-size"
+      >
+        <PanelBody title="Tools">
+          <Tools workspace={workspace} project={project} />
+        </PanelBody>
+      </Panel>
+      <Divider orientation="vertical" label="Resize tools panel" />
+      <Panel id="stage" minSize={320}>
+        {timelineIsStage ? (
+          <TimelineArea workspace={workspace} project={project} />
+        ) : (
+          <Stage workspace={workspace} project={project} />
+        )}
+      </Panel>
+      <Divider orientation="vertical" label="Resize properties panel" />
+      <Panel
+        id="properties"
+        panelRef={right}
+        onResize={track('right', right)}
+        collapsible
+        defaultSize={290}
+        minSize={250}
+        maxSize={420}
+        groupResizeBehavior="preserve-pixel-size"
+      >
+        <PanelBody title="Project settings">
+          <ProjectProperties key={project?.id} project={project} />
+        </PanelBody>
+      </Panel>
+    </Group>
+  );
+
   return (
     <div className="flex h-full flex-col">
       <div className="flex h-10 shrink-0 items-center gap-1 border-b border-line px-3">
         <h1 className="mr-auto font-semibold">{workspace.name}</h1>
         <PanelToggle label="Tools panel" icon={PanelLeft} panel={left} collapsed={collapsed.left} />
-        <PanelToggle label="Timeline panel" icon={PanelBottom} panel={bottom} collapsed={collapsed.bottom} />
+        {!timelineIsStage && (
+          <PanelToggle label="Timeline panel" icon={PanelBottom} panel={bottom} collapsed={collapsed.bottom} />
+        )}
         <PanelToggle label="Properties panel" icon={PanelRight} panel={right} collapsed={collapsed.right} />
       </div>
-      <Group
-        orientation="vertical"
-        className="min-h-0 flex-1"
-        defaultLayout={rows.defaultLayout}
-        onLayoutChanged={rows.onLayoutChanged}
-      >
-        <Panel id="main" minSize={200}>
-          <Group
-            orientation="horizontal"
-            className="h-full"
-            defaultLayout={columns.defaultLayout}
-            onLayoutChanged={columns.onLayoutChanged}
-          >
-            <Panel
-              id="tools"
-              panelRef={left}
-              onResize={track('left', left)}
-              collapsible
-              defaultSize={270}
-              minSize={200}
-              maxSize={420}
-              groupResizeBehavior="preserve-pixel-size"
-            >
-              <PanelBody title="Tools">
-                <Planned workspace={workspace} />
-              </PanelBody>
-            </Panel>
-            <Divider orientation="vertical" label="Resize tools panel" />
-            <Panel id="stage" minSize={320}>
-              <Stage workspace={workspace} project={project} />
-            </Panel>
-            <Divider orientation="vertical" label="Resize properties panel" />
-            <Panel
-              id="properties"
-              panelRef={right}
-              onResize={track('right', right)}
-              collapsible
-              defaultSize={290}
-              minSize={250}
-              maxSize={420}
-              groupResizeBehavior="preserve-pixel-size"
-            >
-              <PanelBody title="Project settings">
-                <ProjectProperties key={project?.id} project={project} />
-              </PanelBody>
-            </Panel>
-          </Group>
-        </Panel>
-        <Divider orientation="horizontal" label="Resize timeline panel" />
-        <Panel
-          id="timeline"
-          panelRef={bottom}
-          onResize={track('bottom', bottom)}
-          collapsible
-          defaultSize="26%"
-          minSize={110}
-          maxSize="60%"
+      {timelineIsStage ? (
+        upper
+      ) : (
+        <Group
+          orientation="vertical"
+          className="min-h-0 flex-1"
+          defaultLayout={rows.defaultLayout}
+          onLayoutChanged={rows.onLayoutChanged}
         >
-          <PanelBody title="Timeline">
-            <TimelineNote />
-          </PanelBody>
-        </Panel>
-      </Group>
+          <Panel id="main" minSize={200}>
+            {upper}
+          </Panel>
+          <Divider orientation="horizontal" label="Resize timeline panel" />
+          <Panel
+            id="timeline"
+            panelRef={bottom}
+            onResize={track('bottom', bottom)}
+            collapsible
+            defaultSize="34%"
+            minSize={110}
+            maxSize="65%"
+          >
+            <TimelineArea workspace={workspace} project={project} />
+          </Panel>
+        </Group>
+      )}
     </div>
   );
 }
 
 function StackedEditor({ workspace, project }: Props) {
+  const isAudio = workspace.id === 'audio';
   return (
     <div>
-      <h1 className="px-4 pt-4 text-lg font-semibold">{workspace.name}</h1>
-      <div className="mt-3 h-[46vh] min-h-64">
-        <Stage workspace={workspace} project={project} />
+      <h1 className="px-4 py-3 text-lg font-semibold">{workspace.name}</h1>
+      {!isAudio && (
+        <div className="h-[40vh] min-h-56">
+          <Stage workspace={workspace} project={project} />
+        </div>
+      )}
+      <div className="h-68 border-y border-line">
+        <TimelineArea workspace={workspace} project={project} />
       </div>
       <div className="grid gap-8 p-4 sm:grid-cols-2">
         <section>
+          <h2 className="mb-3 font-semibold">Tools</h2>
+          <Tools workspace={workspace} project={project} />
+        </section>
+        <section className={isAudio ? undefined : 'max-sm:order-first'}>
           <h2 className="mb-3 font-semibold">Project settings</h2>
           <ProjectProperties key={project?.id} project={project} />
-        </section>
-        <section>
-          <h2 className="mb-2 font-semibold">Timeline</h2>
-          <TimelineNote />
-        </section>
-        <section className="sm:col-span-2">
-          <h2 className="mb-3 font-semibold">Tools</h2>
-          <Planned workspace={workspace} />
         </section>
       </div>
     </div>
   );
 }
 
-function Planned({ workspace }: { workspace: Workspace }) {
+function Tools({ workspace, project }: Props) {
+  const isAudio = workspace.id === 'audio';
   return (
     <>
-      <p className="mb-4 text-muted">These tools aren’t built yet.</p>
+      {isAudio && project && <ProjectSounds project={project} />}
+      <p className={isAudio && project ? 'mt-6 mb-4 border-t border-line pt-4 text-muted' : 'mb-4 text-muted'}>
+        {isAudio ? 'These tools come next.' : 'These tools aren’t built yet.'}
+      </p>
       <div className="grid gap-6">
         <PlannedFeatures groups={workspace.planned} />
       </div>
@@ -150,11 +174,53 @@ function Planned({ workspace }: { workspace: Workspace }) {
   );
 }
 
-const TimelineNote = () => (
-  <p className="text-muted">
-    Clips and tracks will sit here. The timeline starts with audio in Phase 3 and gains video in Phase 8.
-  </p>
-);
+function TimelineArea({ workspace, project }: Props) {
+  if (!project) {
+    return (
+      <div className="grid h-full place-items-center overflow-y-auto bg-surface">
+        <StateMessage
+          title="No project open"
+          actions={
+            <>
+              <Link to="/projects/new" className={buttonClass('primary')}>
+                New project
+              </Link>
+              <Link to="/projects" className={buttonClass()}>
+                Open project
+              </Link>
+            </>
+          }
+        >
+          <p>The timeline belongs to a project.</p>
+        </StateMessage>
+      </div>
+    );
+  }
+  return (
+    <Timeline
+      key={project.id}
+      project={project}
+      empty={
+        workspace.id === 'audio' ? (
+          <StateMessage title="Nothing on the timeline yet">
+            <p>Import audio in the Tools section, then press + next to a file to place it here.</p>
+          </StateMessage>
+        ) : (
+          <StateMessage
+            title="Nothing on the timeline yet"
+            actions={
+              <Link to={workspacePath('audio', project.id)} className={buttonClass()}>
+                Go to Audio Studio
+              </Link>
+            }
+          >
+            <p>Add sound in Audio Studio. Video joins the timeline in Phase 8.</p>
+          </StateMessage>
+        )
+      }
+    />
+  );
+}
 
 /** The project's real canvas shape, scaled to fit. */
 function Stage({ workspace, project }: Props) {

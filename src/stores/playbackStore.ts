@@ -1,0 +1,50 @@
+import { create } from 'zustand';
+import type { Clip } from '@/core/timeline/timeline';
+import type { Micros } from '@/core/time/micros';
+import { PlaybackEngine, type PlaybackStatus } from '@/services/audio/PlaybackEngine';
+import { mediaRepository } from '@/services/storage';
+import { errorMessage } from './errorMessage';
+import { notify } from './notificationStore';
+
+interface PlaybackState {
+  status: PlaybackStatus;
+  setClips(clips: readonly Clip[]): void;
+  toggle(): void;
+  pause(): void;
+  seek(position: Micros): void;
+  /** Read this on every animation frame. It is not state, so nothing re-renders. */
+  getPosition(): Micros;
+  dispose(): void;
+}
+
+export const usePlaybackStore = create<PlaybackState>()((set, get) => {
+  const engine = new PlaybackEngine(
+    async (assetId) => {
+      const file = await mediaRepository.getFile(assetId);
+      if (!file) throw new Error('The file is missing from this device.');
+      // Loaded on first use, because the decoder is large.
+      const { openAudio } = await import('@/services/audio/openAudio');
+      return openAudio(file);
+    },
+    {
+      onStatus: (status) => set({ status }),
+      onClipError: (_clip, error) => notify({ tone: 'error', title: 'A clip can’t be played', detail: errorMessage(error) }),
+    },
+  );
+  return {
+    status: 'stopped',
+    setClips: (clips) => engine.setClips(clips),
+    toggle: () => {
+      if (get().status === 'stopped') {
+        engine.play().catch((error: unknown) => {
+          engine.pause();
+          notify({ tone: 'error', title: 'Playback didn’t start', detail: errorMessage(error) });
+        });
+      } else engine.pause();
+    },
+    pause: () => engine.pause(),
+    seek: (position) => engine.seek(position),
+    getPosition: () => engine.getPosition(),
+    dispose: () => engine.dispose(),
+  };
+});

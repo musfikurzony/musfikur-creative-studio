@@ -1,3 +1,4 @@
+import type { WaveformData } from '@/core/audio/waveform';
 import { mediaItemSchema, type MediaItem } from '@/core/media/schema';
 import type { StudioDatabase } from './database';
 import { StorageError } from './errors';
@@ -10,10 +11,14 @@ export interface MediaRepository {
   /** A handle to the file. The browser reads it from disk as needed. */
   getFile(id: string): Promise<Blob | undefined>;
   getThumbnail(id: string): Promise<Blob | undefined>;
+  /** A waveform saved earlier, or undefined when it has to be made. */
+  getWaveform(id: string): Promise<WaveformData | undefined>;
+  /** Ignored when the file has been deleted in the meantime. */
+  saveWaveform(id: string, waveform: WaveformData): Promise<void>;
   remove(id: string): Promise<void>;
 }
 
-const STORES = ['media', 'mediaFiles', 'thumbnails'] as const;
+const STORES = ['media', 'mediaFiles', 'thumbnails', 'waveforms'] as const;
 
 export function createIndexedDbMediaRepository({ run }: StudioDatabase): MediaRepository {
   return {
@@ -56,6 +61,19 @@ export function createIndexedDbMediaRepository({ run }: StudioDatabase): MediaRe
 
     getFile: (id) => run((db) => db.get('mediaFiles', id)),
     getThumbnail: (id) => run((db) => db.get('thumbnails', id)),
+
+    getWaveform: (id) =>
+      run(async (db) => {
+        const data = (await db.get('waveforms', id)) as WaveformData | undefined;
+        return data?.version === 1 ? data : undefined;
+      }),
+
+    saveWaveform: (id, waveform) =>
+      run(async (db) => {
+        const tx = db.transaction(['media', 'waveforms'], 'readwrite');
+        if (await tx.objectStore('media').getKey(id)) await tx.objectStore('waveforms').put(waveform, id);
+        await tx.done;
+      }),
 
     remove: (id) =>
       run(async (db) => {

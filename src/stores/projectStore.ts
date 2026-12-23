@@ -9,6 +9,7 @@ import {
   type ProjectSettings,
   type ProjectSummary,
 } from '@/core/project/schema';
+import { appendAudioClip, removeClip } from '@/core/timeline/timeline';
 import { projectRepository } from '@/services/storage';
 import type { ProjectRepository, UnreadableProject } from '@/services/storage/projectRepository';
 import { errorMessage } from './errorMessage';
@@ -36,6 +37,8 @@ export interface ProjectState {
   updateSettings(id: string, settings: ProjectSettings): Promise<void>;
   addMedia(id: string, items: readonly MediaItem[]): Promise<void>;
   removeMedia(id: string, assetId: string): Promise<void>;
+  addAudioClip(id: string, assetId: string): Promise<void>;
+  removeClip(id: string, clipId: string): Promise<void>;
   duplicateProject(id: string): Promise<Project>;
   /** Adds a project from a backup as a new project. Never replaces an existing one. */
   restoreProject(project: Project): Promise<Project>;
@@ -124,6 +127,10 @@ export function createProjectStore(repository: ProjectRepository) {
       addMedia: (id, items) => change(id, (project) => addAssets(project, items)),
 
       removeMedia: (id, assetId) => change(id, (project) => removeAsset(project, assetId)),
+
+      addAudioClip: (id, assetId) => change(id, (project) => appendAudioClip(project, assetId)),
+
+      removeClip: (id, clipId) => change(id, (project) => removeClip(project, clipId)),
 
       async restoreProject(source) {
         const names = get().library.projects.map((p) => p.name);

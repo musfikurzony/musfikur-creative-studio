@@ -49,3 +49,14 @@ it('skips a damaged record instead of hiding the whole library', async () => {
   expect((await repository.list()).map((item) => item.id)).toEqual(['a']);
   expect(warn).toHaveBeenCalledOnce();
 });
+
+it('keeps waveforms only for files that exist', async () => {
+  const waveform = { version: 1 as const, sampleRate: 1000, peaks: [new Int8Array([-5, 5])] };
+  await repository.saveWaveform('a', waveform);
+  expect(await repository.getWaveform('a')).toBeUndefined();
+  await repository.add(sampleItem('a'), file, null);
+  await repository.saveWaveform('a', waveform);
+  expect(await repository.getWaveform('a')).toEqual(waveform);
+  await repository.remove('a');
+  expect(await repository.getWaveform('a')).toBeUndefined();
+});

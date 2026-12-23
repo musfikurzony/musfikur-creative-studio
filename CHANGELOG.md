@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.3.0 (2026-12-23), Phase 3: audio playback and waveforms
+
+- Audio Studio has a timeline: add audio files, play, pause, jump, scrub and zoom
+- Waveforms for mono and stereo sound, saved so they appear at once next time
+- Playback keys: Space, Home, End, arrows, plus, minus and Delete
+- The timeline also shows in the other editors
+- Database version 3. Projects and media from earlier versions are kept
+
 ## 0.2.0 (2026-12-23), Phase 2: media library
 
 - Import audio, video and images, with content checks, progress and cancel
