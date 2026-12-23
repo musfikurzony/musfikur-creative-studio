@@ -1,6 +1,6 @@
 import { readFile } from 'node:fs/promises';
 import { expect, type Page } from '@playwright/test';
-import { button, clips, openVideoStudio, pixel, settled, watchPreview } from './studio';
+import { button, clips, expectSame, openSection, openVideoStudio, pixel, seek, set, slider, watchPreview } from './studio';
 import { fixture, test } from './test';
 
 // corners.png is twice as wide as high. Its quarters are red (top left), green (top right), blue (bottom left) and black.
@@ -12,69 +12,12 @@ const near = async (page: Page, x: number, y: number, color: [number, number, nu
     })
     .toEqual(color);
 
-const open = async (page: Page, title: string) => {
-  const toggle = page.getByRole('region', { name: title, exact: true }).getByRole('button', { name: title, exact: true });
-  if ((await toggle.getAttribute('aria-expanded')) === 'false') await toggle.click();
-};
-const slider = (page: Page, name: string) => page.getByRole('slider', { name, exact: true });
-const set = async (page: Page, name: string, key: string, times = 1) => {
-  await slider(page, name).focus();
-  for (let i = 0; i < times; i++) await page.keyboard.press(key);
-};
-const seek = async (page: Page, key: string, times = 1) => {
-  await page.getByTestId('clock').click();
-  await page.locator('body').evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
-  for (let i = 0; i < times; i++) await page.keyboard.press(key);
-};
-
-/** The largest and the average difference between the preview and the same frame saved in full size. */
-async function compareWithSaved(page: Page) {
-  await settled(page);
-  const waiting = page.waitForEvent('download');
-  await button(page, 'Save this picture').click();
-  const png = (await readFile(await (await waiting).path())).toString('base64');
-  return page.evaluate(async (data) => {
-    const image = await createImageBitmap(new Blob([Uint8Array.from(atob(data), (letter) => letter.charCodeAt(0))], { type: 'image/png' }));
-    const small = (source: CanvasImageSource) => {
-      const canvas = new OffscreenCanvas(320, 180);
-      const context = canvas.getContext('2d')!;
-      context.imageSmoothingQuality = 'high';
-      context.drawImage(source, 0, 0, 320, 180);
-      const { data } = context.getImageData(0, 0, 320, 180);
-      // Averages of small blocks. The preview of a phone is much smaller than the picture, so single pixels differ.
-      const blocks = new Float32Array(64 * 36 * 4);
-      for (let i = 0; i < data.length; i++) {
-        const [x, y] = [Math.floor((i >> 2) % 320 / 5), Math.floor((i >> 2) / 320 / 5)];
-        blocks[(y * 64 + x) * 4 + (i % 4)]! += data[i]! / 25;
-      }
-      return blocks;
-    };
-    const [a, b] = [small(document.querySelector<HTMLCanvasElement>('[data-testid=preview]')!), small(image)];
-    let [sum, largest, bright] = [0, 0, 0];
-    for (let i = 0; i < a.length; i++) {
-      const difference = Math.abs(a[i]! - b[i]!);
-      sum += difference;
-      largest = Math.max(largest, difference);
-      if (b[i]! > 40 && i % 4 !== 3) bright++;
-    }
-    return { size: [image.width, image.height], average: sum / a.length, largest, isBlack: bright < 20 };
-  }, png);
-}
-
-const expectSame = async (page: Page) => {
-  const { size, average, largest, isBlack } = await compareWithSaved(page);
-  expect({ size, isBlack }).toEqual({ size: [1920, 1080], isBlack: false });
-  expect(average).toBeLessThan(1.5);
-  // Systems smooth small letters differently. Moving everything by 6 of 1920 pixels already gives 40 to 58.
-  expect(largest).toBeLessThan(40);
-};
-
 test.beforeEach(({ page }) => watchPreview(page));
 
 test('colors, color files, blur and green screen change the picture', async ({ page }) => {
   await openVideoStudio(page, fixture('corners.png'), ['corners.png']);
   await near(page, 0.25, 0.3, [255, 0, 0]);
-  await open(page, 'Color');
+  await openSection(page, 'Color');
   await page.getByLabel('Filter', { exact: true }).selectOption('Black and white');
   await expect.poll(async () => { const seen = await pixel(page, 0.75, 0.3); return Math.max(...seen) - Math.min(...seen); }).toBeLessThan(4);
   await expectSame(page);
@@ -97,14 +40,14 @@ test('colors, color files, blur and green screen change the picture', async ({ p
   await clips(page).locator('[data-clip-button]').click();
   await page.getByLabel('Color file (LUT)').selectOption('');
 
-  await open(page, 'Blur and sharpen');
+  await openSection(page, 'Blur and sharpen');
   await set(page, 'Blur', 'End');
   // The border between red and green runs together.
   await expect.poll(async () => { const [r, g] = await pixel(page, 0.5, 0.3); return r > 80 && r < 180 && g > 60 && g < 180; }).toBe(true);
   await expectSame(page);
   await set(page, 'Blur', 'Home');
 
-  await open(page, 'Green screen');
+  await openSection(page, 'Green screen');
   await page.getByLabel('Make one color transparent').click();
   await near(page, 0.75, 0.3, [0, 0, 0]);
   await near(page, 0.25, 0.3, [255, 0, 0]);
@@ -149,7 +92,7 @@ test('text has its own track, can be changed, and is saved', async ({ page }) =>
 test('a transition replaces one picture with the next', async ({ page }) => {
   await openVideoStudio(page, [fixture('green.png'), fixture('corners.png')], ['green.png', 'corners.png']);
   await button(page, 'Fill canvas').click();
-  await open(page, 'Transitions');
+  await openSection(page, 'Transitions');
   await page.getByLabel('From the clip before').selectOption('Wipe right');
   await expect(page.getByText('as long as the clips overlap')).toBeVisible();
   // The overlap is the last second of the first clip, from 4 to 5 seconds. Stop in its middle.

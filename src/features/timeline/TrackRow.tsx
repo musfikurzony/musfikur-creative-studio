@@ -2,6 +2,7 @@ import type { MouseEvent, PointerEvent, ReactNode } from 'react';
 import { cx } from '@/components/ui/cx';
 import type { Clip, Track } from '@/core/timeline/timeline';
 import { microsToSeconds } from '@/core/time/micros';
+import { templateOf } from '@/core/visualizer/registry';
 import { useEditorStore } from '@/stores/editorStore';
 import { ClipView, type ClipMedia } from './ClipView';
 
@@ -30,6 +31,7 @@ export function TrackRow({ track, header, alone, active, dimmed, isDropTarget, c
   const { zoom, from, to } = view;
   const mediaOf = (clip: Clip): ClipMedia => {
     if (clip.text) return { name: clip.text.content.split('\n').find((line) => line.trim()) ?? 'Empty text', picture: undefined };
+    if (clip.visual) return { name: templateOf(clip.visual.template)?.name ?? 'Visualizer', picture: undefined };
     const { name = 'Missing file', picture } = media.get(clip.assetId ?? '') ?? {};
     return { name, picture: track.kind === 'video' ? (picture ?? { isImage: clip.still, aspect: 16 / 9 }) : undefined };
   };

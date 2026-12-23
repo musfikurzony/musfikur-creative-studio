@@ -59,6 +59,11 @@ const migrations: Record<number, Migration> = {
     const added = { look: PLAIN_LOOK, text: null, keys: [], transition: 'dissolve', enter: entrance, leave: entrance };
     return { ...project, luts: [], clips: clips.map((clip: object) => ({ ...added, ...clip })) };
   },
+  // Phase 12 adds the music visualizer.
+  8: (project) => {
+    const { clips } = project;
+    return Array.isArray(clips) ? { ...project, clips: clips.map((clip: object) => ({ visual: null, ...clip })) } : project;
+  },
 };
 
 export type UnreadableReason = 'damaged' | 'too-new';

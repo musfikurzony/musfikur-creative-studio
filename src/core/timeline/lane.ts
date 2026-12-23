@@ -1,6 +1,7 @@
 import { createId } from '../project/createProject';
 import { micros, type Micros } from '../time/micros';
 import { moveKeys } from './keys';
+import { moveLines } from '../visualizer/settings';
 import { clipEnd, sourceLength, type Clip } from './timeline';
 
 /**
@@ -36,6 +37,7 @@ export function resizeClip(clip: Clip, from: number, to: number): Clip {
     start: micros(clip.start + from),
     duration: micros(to - from),
     keys: moveKeys(clip.keys, (time) => time - from),
+    visual: moveLines(clip.visual, -from),
     sourceStart: clip.still ? clip.sourceStart : micros(clip.sourceStart + (clip.reversed ? clip.duration - to : from) * clip.speed),
   });
 }
@@ -153,6 +155,7 @@ export function continues(first: Clip, second: Clip): boolean {
   if (first.assetId !== second.assetId || first.reversed !== second.reversed || clipEnd(first) !== second.start) return false;
   if (PLAY_KEYS.some((key) => first[key] !== second[key])) return false;
   if (LOOK_KEYS.some((key) => !same(first[key], second[key]))) return false;
+  if (!same(first.visual, moveLines(second.visual, first.duration))) return false;
   if (!same(first.keys, moveKeys(second.keys, (time) => time + first.duration))) return false;
   const [earlier, later] = first.reversed ? [second, first] : [first, second];
   // At other speeds than 1, cuts are rounded to whole microseconds.

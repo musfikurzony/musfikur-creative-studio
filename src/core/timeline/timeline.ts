@@ -21,6 +21,7 @@ export const PLAIN_CLIP: Omit<Clip, 'id' | 'trackId' | 'assetId' | 'start' | 'du
   picture: PLAIN_PICTURE,
   look: PLAIN_LOOK,
   text: null,
+  visual: null,
   keys: [],
   transition: 'dissolve',
   enter: { type: 'none', duration: 500_000 as Micros },

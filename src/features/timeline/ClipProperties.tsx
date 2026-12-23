@@ -10,6 +10,8 @@ import { ValueSlider } from '@/components/ui/ValueSlider';
 import { PictureProperties } from '@/features/preview/PictureProperties';
 import { LookProperties } from '@/features/preview/LookProperties';
 import { MotionProperties } from '@/features/preview/MotionProperties';
+import { VisualProperties } from '@/features/visualizer/VisualProperties';
+import { templateOf } from '@/core/visualizer/registry';
 import { TextProperties } from '@/features/text/TextProperties';
 import { analyzePart, partOf } from '@/features/analysis/mixJob';
 import { errorMessage } from '@/stores/errorMessage';
@@ -52,11 +54,12 @@ export function ClipProperties({ project, clip }: { project: Project; clip: Clip
   return (
     <div className="grid gap-4">
       <p className="truncate" title={asset?.name}>
-        {clip.text ? 'Text' : (asset?.name ?? 'Missing file')} <span className="text-muted tabular-nums">({length} s)</span>
+        {clip.text ? 'Text' : clip.visual ? (templateOf(clip.visual.template)?.name ?? 'Visualizer') : (asset?.name ?? 'Missing file')} <span className="text-muted tabular-nums">({length} s)</span>
       </p>
       {kind !== 'audio' && (
         <div className="border-b border-line">
           {clip.text && <TextProperties project={project} clip={clip} text={clip.text} />}
+          {clip.visual && <VisualProperties project={project} clip={clip} visual={clip.visual} />}
           <PictureProperties project={project} clip={clip} />
           {!clip.text && <LookProperties project={project} clip={clip} />}
           <MotionProperties project={project} clip={clip} />

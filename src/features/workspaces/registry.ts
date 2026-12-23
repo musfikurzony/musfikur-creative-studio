@@ -46,8 +46,7 @@ export const WORKSPACES: readonly Workspace[] = [
     accent: 'var(--color-video)',
     summary: 'Cut footage, add titles and transitions, and grade color.',
     layout: 'editor',
-    planned: [
-    ],
+    planned: [],
   },
   {
     id: 'visualizer',
@@ -57,26 +56,7 @@ export const WORKSPACES: readonly Workspace[] = [
     accent: 'var(--color-visual)',
     summary: 'Turn a song into animation that moves with the music.',
     layout: 'editor',
-    planned: [
-      {
-        title: 'Visualizer styles',
-        phase: 12,
-        items: [
-          'Frequency bars',
-          'Circular and radial spectrum',
-          'Waveform and oscilloscope',
-          'Particles',
-          'Geometric shapes',
-          'Album cover',
-          'Animated text and lyrics',
-        ],
-      },
-      {
-        title: 'Controls',
-        phase: 12,
-        items: ['Bass, mid and treble sensitivity', 'Colors and gradients', 'Background image or video', 'Logo and text', 'Template presets'],
-      },
-    ],
+    planned: [],
   },
   {
     id: 'ai',

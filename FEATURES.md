@@ -138,6 +138,20 @@ Status: **Done** means built and tested. **Planned** means not built.
 | Sound effects and overlays | Any file can be added at the playhead, on a track with room |
 | Voiceover | The recorder is in Video Studio too, and the picture plays along |
 
+## Done (Phase 12)
+
+| Feature | Notes |
+|---|---|
+| Thirteen visualizer designs | Frequency bars, circular spectrum, radial bars, horizontal spectrum, waveform, oscilloscope, particles, geometric shapes, equalizer lights, moving background, album cover, dancing text, lyrics |
+| Seventeen ready-made styles | Every setting can be changed afterwards |
+| Reaction to sound | Bass, midrange and treble sensitivity, smoothness, frequency range, FFT size 1024 to 16384. Listens to the whole mix or to one track |
+| Colors and movement | Three-color gradient by place or loudness, glow, animation speed |
+| Lyrics | Typed, or from .lrc, .srt, .vtt and .txt files. Times can be set by pressing a button along with the song |
+| Background and logo | An image or a silent, repeated video behind everything, an image in the corner |
+| Visualizers are clips | They can be cut, trimmed, moved, layered, animated and graded like other pictures |
+
+Saved pictures are full size, up to 4K. Saving a visualizer as a video comes with video export in Phase 13.
+
 ## Pending (part of the interface, not built yet)
 
 | Feature | Phase |
@@ -148,7 +162,6 @@ Status: **Done** means built and tested. **Planned** means not built.
 
 | Area | Phase |
 |---|---|
-| Music visualizer | 12 |
 | Video rendering and export | 13 |
 | AI Studio | 14 |
 | Optimization, optional cloud sync | 15 |

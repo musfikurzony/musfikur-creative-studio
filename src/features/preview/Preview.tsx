@@ -25,12 +25,12 @@ const clock = {
 
 /** The picture at the playhead, in the project's shape. */
 export function Preview({ project }: { project: Project }) {
-  const { clips, tracks, settings, assets, luts } = project;
+  const { clips, tracks, settings, assets, luts, effects } = project;
   const { width, height } = settings.canvas;
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const boxRef = useRef<HTMLDivElement>(null);
   const player = useRef<PreviewPlayer>(undefined);
-  const latest = useRef({ clips, tracks, settings, luts });
+  const latest = useRef({ clips, tracks, settings, luts, effects });
   const [problems, setProblems] = useState<ReadonlyMap<string, unknown>>(new Map());
   const [loadError, setLoadError] = useState<string>();
 
@@ -41,9 +41,9 @@ export function Preview({ project }: { project: Project }) {
 
   useEffect(() => {
     const shown = draft ? clips.map((clip) => (clip.id === draft.clipId ? { ...clip, ...draft.change } : clip)) : clips;
-    latest.current = { clips: shown, tracks, settings, luts };
+    latest.current = { clips: shown, tracks, settings, luts, effects };
     player.current?.setProject(latest.current);
-  }, [clips, tracks, settings, luts, draft]);
+  }, [clips, tracks, settings, luts, effects, draft]);
 
   useEffect(() => {
     const [canvas, box] = [canvasRef.current, boxRef.current];
@@ -56,10 +56,10 @@ export function Preview({ project }: { project: Project }) {
     const observer = new ResizeObserver(resize);
     observer.observe(box);
     // Loaded when a preview is first shown, because the decoder is large.
-    Promise.all([import('@/services/video/PreviewPlayer'), import('./openStoredPicture')]).then(
-      ([{ PreviewPlayer }, { openStoredPicture }]) => {
+    Promise.all([import('@/services/video/PreviewPlayer'), import('./openStoredPicture'), import('./loadStoredMix')]).then(
+      ([{ PreviewPlayer }, { openStoredPicture }, { loadStoredMix }]) => {
         if (!active) return;
-        player.current = new PreviewPlayer(canvas, latest.current, openStoredPicture, clock, setProblems, setVisible);
+        player.current = new PreviewPlayer(canvas, latest.current, openStoredPicture, loadStoredMix, clock, setProblems, setVisible);
         resize();
       },
       (error: unknown) => active && setLoadError(errorMessage(error)),
@@ -78,8 +78,8 @@ export function Preview({ project }: { project: Project }) {
     setSaving(true);
     try {
       const time = clock.getPosition();
-      const [{ renderStill }, { openStoredPicture }] = await Promise.all([import('@/services/video/renderStill'), import('./openStoredPicture')]);
-      saveFile(await renderStill(project, time, openStoredPicture), `${safeFileName(project.name)} ${formatTimecode(micros(time)).replaceAll(':', '-')}.png`);
+      const [{ renderStill }, { openStoredPicture }, { loadStoredMix }] = await Promise.all([import('@/services/video/renderStill'), import('./openStoredPicture'), import('./loadStoredMix')]);
+      saveFile(await renderStill(project, time, openStoredPicture, loadStoredMix), `${safeFileName(project.name)} ${formatTimecode(micros(time)).replaceAll(':', '-')}.png`);
     } catch (error) {
       notify({ tone: 'error', title: 'The picture wasn’t saved', detail: errorMessage(error) });
     } finally {

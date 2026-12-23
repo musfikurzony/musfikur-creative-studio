@@ -1,12 +1,11 @@
 import { AlignCenter, AlignLeft, AlignRight, Bold, Italic } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
 import { buttonClass } from '@/components/ui/buttonStyles';
 import { ColorField } from '@/components/ui/ColorField';
-import { Field } from '@/components/ui/Field';
 import { Section } from '@/components/ui/Section';
 import { SelectField } from '@/components/ui/SelectField';
 import { Tip } from '@/components/ui/Tip';
 import { ValueSlider } from '@/components/ui/ValueSlider';
+import { WordsField } from '@/components/ui/WordsField';
 import type { Project } from '@/core/project/schema';
 import { FONT_IDS, FONT_NAMES, MAX_TEXT, type TextStyle } from '@/core/text/text';
 import { applyTextStyleToTrack, setText } from '@/core/timeline/edit';
@@ -21,8 +20,6 @@ const ALIGN = [
   ['center', 'Center', AlignCenter],
   ['right', 'Align right', AlignRight],
 ] as const;
-/** Saved after a pause in typing, so that a reload loses nothing. */
-const SAVE_AFTER_MS = 900;
 
 /** The words and letters of the selected text. */
 export function TextProperties({ project, clip, text: saved }: { project: Project; clip: Clip; text: TextStyle }) {
@@ -35,7 +32,7 @@ export function TextProperties({ project, clip, text: saved }: { project: Projec
   );
   return (
     <Section title="Text" initiallyOpen>
-      <Words content={saved.content} onShow={(content) => show({ content })} onSave={(content) => save('Text', { content })} />
+      <WordsField content={saved.content} maxLength={MAX_TEXT} onShow={(content) => show({ content })} onSave={(content) => save('Text', { content })} />
       <div className="grid grid-cols-[1fr_auto] items-end gap-1.5">
         <SelectField label="Typeface" value={text.font} options={FONT_IDS.map((id) => [id, FONT_NAMES[id]] as const)} onChange={(font) => font && void save('Typeface', { font })} />
         <div className="flex gap-1.5">
@@ -72,39 +69,5 @@ export function TextProperties({ project, clip, text: saved }: { project: Projec
         Use this style on the whole track
       </button>
     </Section>
-  );
-}
-
-function Words({ content, onShow, onSave }: { content: string; onShow(content: string): void; onSave(content: string): Promise<void> }) {
-  const [draft, setDraft] = useState<string>();
-  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
-  /** Not saved yet. Read when the panel closes, after the last render. */
-  const waiting = useRef<() => void>(undefined);
-  const flush = () => {
-    clearTimeout(timer.current);
-    waiting.current?.();
-    waiting.current = undefined;
-  };
-  useEffect(() => flush, []);
-  return (
-    <Field label="Words">
-      {(props) => (
-        <textarea
-          {...props}
-          rows={3}
-          maxLength={MAX_TEXT}
-          className="field h-auto resize-y py-2"
-          value={draft ?? content}
-          onChange={({ target: { value } }) => {
-            setDraft(value);
-            onShow(value);
-            clearTimeout(timer.current);
-            waiting.current = () => void onSave(value).then(() => setDraft((now) => (now === value ? undefined : now)));
-            timer.current = setTimeout(flush, SAVE_AFTER_MS);
-          }}
-          onBlur={flush}
-        />
-      )}
-    </Field>
   );
 }

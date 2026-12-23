@@ -45,7 +45,8 @@ export function ClipView({ clip, media: { name, picture }, zoom, visibleFrom, vi
   const audible = hasSound(clip);
   const bodyHeight = height - TITLE_HEIGHT - 4;
   const pictureHeight = !picture ? 0 : audible ? Math.round(bodyHeight * 0.62) : bodyHeight;
-  const isText = clip.text !== null;
+  /** Drawn by the app itself, without a file. */
+  const isDrawn = clip.text !== null || clip.visual !== null;
   const marks = [...new Set(clip.keys.flatMap(({ property, time }) => (property !== 'gain' && time >= 0 && time < clip.duration ? [time] : [])))];
   const labelLeft = Math.max(0, visibleFrom - left);
 
@@ -63,7 +64,7 @@ export function ClipView({ clip, media: { name, picture }, zoom, visibleFrom, vi
         className={cx(
           'absolute inset-0 cursor-text rounded-md border -outline-offset-2',
           selected && 'border-ink',
-          isText
+          isDrawn
             ? selected ? 'bg-visual/25' : 'border-visual/50 bg-visual/12 group-hover:bg-visual/18'
             : picture
             ? selected ? 'bg-video/25' : 'border-video/50 bg-video/12 group-hover:bg-video/18'
@@ -77,7 +78,7 @@ export function ClipView({ clip, media: { name, picture }, zoom, visibleFrom, vi
             data-grip={locked ? undefined : ('move' satisfies Grip)}
             className={cx(
               'absolute inset-x-0 top-0 overflow-hidden rounded-t-md select-none',
-              isText ? 'bg-visual/20' : picture ? 'bg-video/20' : 'bg-audio/20',
+              isDrawn ? 'bg-visual/20' : picture ? 'bg-video/20' : 'bg-audio/20',
               locked ? 'pointer-events-none' : 'cursor-grab touch-none active:cursor-grabbing',
             )}
             style={{ height: TITLE_HEIGHT }}

@@ -15,7 +15,7 @@ Each phase is a tested release. The next one starts only after the current one p
 | **9. Video editing** | Cut and transform video | **Done** |
 | **10. Text and effects** | Titles, transitions, color | **Done** |
 | **11. Audio with video** | Edit both together | **Done** |
-| 12. Visualizer | Animation driven by music | Each template is its own module and reacts to real audio |
+| **12. Visualizer** | Animation driven by music | **Done** |
 | 13. Rendering | Export video | The sample project exports to a file that plays elsewhere |
 | 14. AI Studio | Optional helpers | Everything else still works with AI switched off |
 | 15. Optimization | Large projects, cloud sync | Performance targets are met on a mid-range laptop |

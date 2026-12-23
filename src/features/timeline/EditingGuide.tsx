@@ -11,6 +11,7 @@ const STEPS = [
   ['Video', 'A video keeps its own sound, so they stay in sync. Use Detach sound in the Clip panel to edit the sound by itself. Pictures on a higher track cover the ones below.'],
   ['Picture', 'Click a picture in the preview, then drag it to move it, a corner to resize it, or the round arrow to turn it. Crop, mirror and fill the canvas in the Clip panel.'],
   ['Text', 'Add it from the Text tools, then change the words, typeface and colors in the Clip panel. Drag it in the preview. Text tracks are always in front.'],
+  ['Visualizer', 'Choose a design in the Visualizer workspace. It is a clip like any other, so you can cut, move and layer it. Click it to change its colors and how it reacts.'],
   ['Volume over time', 'Press the diamond next to Volume in the Clip panel, move the playhead and change the volume. Drag the points on the clip, or double-click one to remove it.'],
   ['Music under speech', 'Lower music under speech turns the music down wherever someone talks. It sets volume points, which you can change.'],
   ['Movement', 'Press the diamond next to a value to set a keyframe, move the playhead, and change the value. The picture moves from one to the other.'],

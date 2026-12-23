@@ -21,8 +21,8 @@ export const findTrack = (project: Pick<Project, 'tracks'>, trackId?: string, ki
   return tracks.find((track) => track.id === trackId) ?? tracks[0];
 };
 
-/** A new text or picture track goes in front of the others of its kind, a new audio track below them. */
-export function addTrack(project: Project, kind: TrackKind = 'audio'): { project: Project; track: Track } {
+/** A new text or picture track goes in front of the others of its kind unless `behind` is given, a new audio track below them. */
+export function addTrack(project: Project, kind: TrackKind = 'audio', behind = false): { project: Project; track: Track } {
   const tracks = tracksOf(project, kind);
   const label = NAMES[kind];
   if (tracks.length >= MAX_TRACKS) throw new EditError(`A project can have up to ${MAX_TRACKS} ${label.toLowerCase()} tracks.`);
@@ -30,7 +30,7 @@ export function addTrack(project: Project, kind: TrackKind = 'audio'): { project
   let number = tracks.length + 1;
   while (names.has(`${label} ${number}`)) number += 1;
   const track: Track = { id: createId(), kind, name: `${label} ${number}`, muted: false, solo: false, locked: false, hidden: false, volume: 0, pan: 0 };
-  return { project: { ...project, tracks: kind === 'audio' ? [...project.tracks, track] : [track, ...project.tracks] }, track };
+  return { project: { ...project, tracks: kind === 'audio' || behind ? [...project.tracks, track] : [track, ...project.tracks] }, track };
 }
 
 export function updateTrack(project: Project, trackId: string, change: Partial<Omit<Track, 'id' | 'kind'>>): EditResult {

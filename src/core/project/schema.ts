@@ -5,12 +5,13 @@ import { textSchema } from '../text/text';
 import type { Micros } from '../time/micros';
 import { EASINGS, KEY_PROPERTIES } from '../timeline/keys';
 import { ENTRANCE_IDS, TRANSITION_IDS } from '../timeline/motion';
+import { visualSchema } from '../visualizer/settings';
 
 // The site's security policy forbids eval, which zod otherwise tries to use for speed.
 z.config({ jitless: true });
 
 /**
- * The shared project format, version 8. This file is the single source of truth:
+ * The shared project format, version 9. This file is the single source of truth:
  * TypeScript types are derived from it and stored data is checked against it.
  *
  * Changing the shape of a saved project means raising CURRENT_SCHEMA_VERSION and
@@ -18,7 +19,7 @@ z.config({ jitless: true });
  *
  * Projects only reference media. The files themselves are stored separately and never modified.
  */
-export const CURRENT_SCHEMA_VERSION = 8;
+export const CURRENT_SCHEMA_VERSION = 9;
 
 export const MIN_CANVAS = 16;
 export const MAX_CANVAS = 7680;
@@ -93,7 +94,7 @@ const entranceSchema = z.object({ type: z.enum(ENTRANCE_IDS), duration: positive
 const clipSchema = z.object({
   id,
   trackId: id,
-  /** Null for clips without a media file, such as text. */
+  /** Null for clips without a media file, such as text and visualizers. */
   assetId: id.nullable(),
   start: positiveTime,
   duration: positiveTime,
@@ -119,6 +120,8 @@ const clipSchema = z.object({
   look: lookSchema,
   /** For clips on a text track. */
   text: textSchema.nullable(),
+  /** For clips on a video track that are drawn from the sound of the project. */
+  visual: visualSchema.nullable(),
   /** Values that change over time. They take the place of the fixed ones. In order of time. */
   keys: z.array(z.object({ property: z.enum(KEY_PROPERTIES), time, value: z.number(), easing: z.enum(EASINGS) })),
   /** How it replaces the clip before it, where the two overlap. */

@@ -25,14 +25,19 @@ import { ProjectMedia } from '@/features/timeline/ProjectMedia';
 import { Timeline } from '@/features/timeline/Timeline';
 import { PlannedFeatures } from './PlannedFeatures';
 import { useEditorStore } from '@/stores/editorStore';
+import { SceneFiles } from '@/features/visualizer/SceneFiles';
+import { VisualGallery } from '@/features/visualizer/VisualGallery';
 import { ProjectProperties } from './ProjectProperties';
-import { workspacePath, type Workspace } from './registry';
+import type { Workspace } from './registry';
 import { useMediaQuery } from './useMediaQuery';
 
 interface Props {
   workspace: Workspace;
   project: Project | undefined;
 }
+
+/** Whether the workspace is about what is seen. */
+const hasPicture = ({ id }: Workspace) => id === 'video' || id === 'visualizer';
 
 /** Tools, stage, properties and timeline. Resizable on large screens, stacked on small ones. */
 export function EditorLayout(props: Props) {
@@ -147,11 +152,11 @@ function StackedEditor({ workspace, project }: Props) {
     <div>
       <h1 className="px-4 py-3 text-lg font-semibold">{workspace.name}</h1>
       {!isAudio && (
-        <div className={workspace.id === 'video' ? 'h-[34svh] min-h-52' : 'h-[40vh] min-h-56'}>
+        <div className={hasPicture(workspace) ? 'h-[34svh] min-h-52' : 'h-[40vh] min-h-56'}>
           <Stage workspace={workspace} project={project} />
         </div>
       )}
-      <div className={cx('border-y border-line', workspace.id === 'video' ? 'h-[46svh] min-h-80' : 'h-[68svh] min-h-100')}>
+      <div className={cx('border-y border-line', hasPicture(workspace) ? 'h-[46svh] min-h-80' : 'h-[68svh] min-h-100')}>
         <TimelineArea workspace={workspace} project={project} />
       </div>
       <div className="grid gap-8 p-4 sm:grid-cols-2">
@@ -188,15 +193,18 @@ function Properties({ project, withEffects }: { project: Project | undefined; wi
 
 function Tools({ workspace, project }: Props) {
   const isAudio = workspace.id === 'audio';
-  const hasTools = isAudio || workspace.id === 'video';
+  const isVisualizer = workspace.id === 'visualizer';
+  const hasTools = isAudio || hasPicture(workspace);
   return (
     <>
       {hasTools && project && (
         <>
           <ProjectMedia project={project} soundOnly={isAudio} />
+          {isVisualizer && <VisualGallery project={project} />}
+          {isVisualizer && <SceneFiles project={project} />}
           {!isAudio && <TextTools project={project} />}
-          <RecordPanel projectId={project.id} voiceover={!isAudio} />
-          <DuckPanel project={project} />
+          {!isVisualizer && <RecordPanel projectId={project.id} voiceover={!isAudio} />}
+          {!isVisualizer && <DuckPanel project={project} />}
           <EditTools project={project} forVideo={!isAudio} />
         </>
       )}
@@ -248,15 +256,8 @@ function TimelineArea({ workspace, project }: Props) {
             <p>Import audio in the Tools section, then press + next to a file to place it here.</p>
           </StateMessage>
         ) : (
-          <StateMessage
-            title="Nothing on the timeline yet"
-            actions={
-              <Link to={workspacePath('audio', project.id)} className={buttonClass()}>
-                Go to Audio Studio
-              </Link>
-            }
-          >
-            <p>Add sound in Audio Studio.</p>
+          <StateMessage title="Nothing on the timeline yet">
+            <p>Import a song in the Tools section and press + next to it. Then choose a design.</p>
           </StateMessage>
         )
       }
@@ -266,9 +267,8 @@ function TimelineArea({ workspace, project }: Props) {
 
 /** The project's real canvas shape, scaled to fit. */
 function Stage({ workspace, project }: Props) {
-  if (workspace.id === 'video' && project) return <Preview key={project.id} project={project} />;
+  if (hasPicture(workspace) && project) return <Preview key={project.id} project={project} />;
   const { width, height } = project?.settings.canvas ?? { width: 1920, height: 1080 };
-  const firstPhase = Math.min(...workspace.planned.map((group) => group.phase));
   return (
     <div className="grid h-full place-items-center overflow-hidden bg-[#141516] p-5 [container-type:size]">
       <div
@@ -278,7 +278,6 @@ function Stage({ workspace, project }: Props) {
       >
         <div className="max-w-56 text-[13px]">
           <p className="text-ink tabular-nums">{project ? `${width} × ${height}` : 'No project open'}</p>
-          <p className="mt-1">Preview arrives in Phase {firstPhase}</p>
         </div>
       </div>
     </div>

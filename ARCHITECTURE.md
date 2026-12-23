@@ -174,6 +174,16 @@ a computer differ and lines would break in other places.
 changed by hand, and playback and exported files are the same without any extra code. The price is that it has to be done again after the
 speech was moved. The limit between speech and silence follows the loudest parts of the recording (`core/timeline/duck.ts`).
 
+**A visualizer is a clip whose picture is worked out from the sound around each frame** (`core/visualizer`). The usual way, an
+AnalyserNode, only knows what the speakers play right now. A paused frame, a jump or a video made faster than it plays would then look
+different. Here a frame depends only on its time, the sound and the settings: smoothing is the highest value of the last moments, each
+lowered by its age, and particles are worked out from the moment they were born. So the preview, saved pictures and the coming video
+export agree. The price is that the sound is mixed a second time, in a worker, in parts of 4 seconds of which at most 12 are kept
+(`services/visualizer/SoundParts.ts`).
+
+**Each design is a module of its own** in `core/visualizer/templates`. It lists its settings and draws one frame from a `Scene`. The
+properties panel is built from that list. To add a design, write its module and add it to `registry.ts`; the project format does not change.
+
 ## Changes from the original specification
 
 | Specification | Now | Reason |

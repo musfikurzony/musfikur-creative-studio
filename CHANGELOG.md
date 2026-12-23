@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.12.0 (2026-12-23), Phase 12: music visualizer
+
+- Thirteen designs and seventeen ready-made styles that move with the sound of the project
+- Sensitivity, smoothness, frequency range, FFT size, colors, glow and speed, and a choice of the track to listen to
+- Lyrics from text or files, and setting their times by ear
+- Background images and videos, album covers and logos
+- Project format version 9. Older projects are converted when opened
+
 ## 0.11.1 (2026-12-23)
 
 - Small text in the preview is no longer moved onto whole pixels, so it matches the finished picture more closely

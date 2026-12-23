@@ -9,8 +9,9 @@ import { FramePainter } from './drawFrame';
 import { isFontReady, loadFont } from './fonts';
 import type { PictureFrame, PictureSource } from './openPicture';
 import { TextFrame } from './TextFrame';
+import { isVisual, Visuals, type LoadMix } from '../visualizer/Visuals';
 
-export type PreviewProject = Pick<Project, 'clips' | 'tracks' | 'settings' | 'luts'>;
+export type PreviewProject = Pick<Project, 'clips' | 'tracks' | 'settings' | 'luts' | 'effects'>;
 
 /** A picture under the playhead, with the size of its file. */
 export interface VisiblePicture {
@@ -30,6 +31,8 @@ export interface PreviewClock {
 
 /** Clips are opened this early, so that a cut does not have to wait for a decoder. */
 const AHEAD = 1_000_000;
+/** The sound for visualizers is read this early. */
+const SOUND_AHEAD = 6_000_000;
 /** How long the previous picture may stay when the next one is late, instead of showing black. */
 const PATIENCE_MS = 600;
 
@@ -53,6 +56,7 @@ export class PreviewPlayer {
   private readonly clips = new Map<string, ClipFrames>();
   private readonly texts = new Map<string, { key: string; picture: TextFrame }>();
   private readonly painter = new FramePainter();
+  private readonly visuals: Visuals;
   private wasPlaying = false;
   private animation = 0;
   private lastFrame = -1;
@@ -66,6 +70,7 @@ export class PreviewPlayer {
     canvas: HTMLCanvasElement,
     project: PreviewProject,
     openSource: (assetId: string) => Promise<PictureSource>,
+    loadMix: LoadMix,
     clock: PreviewClock,
     /** Called with the clips under the playhead that cannot be shown, when that changes. */
     onProblems: (problems: ReadonlyMap<string, unknown>) => void,
@@ -75,6 +80,7 @@ export class PreviewPlayer {
     this.canvas = canvas;
     this.project = project;
     this.openSource = openSource;
+    this.visuals = new Visuals(project, loadMix, (assetId) => this.sourceOf(assetId));
     this.clock = clock;
     this.onProblems = onProblems;
     this.onVisible = onVisible;
@@ -87,6 +93,7 @@ export class PreviewPlayer {
 
   setProject(project: PreviewProject): void {
     this.project = project;
+    this.visuals.setProject(project);
     const byId = new Map(project.clips.map((clip) => [clip.id, clip]));
     for (const [id, frames] of this.clips) {
       const clip = byId.get(id);
@@ -94,7 +101,7 @@ export class PreviewPlayer {
       else this.drop(id, frames);
     }
     for (const id of this.texts.keys()) if (!byId.has(id)) this.texts.delete(id);
-    const used = new Set(project.clips.map((clip) => clip.assetId));
+    const used = new Set(project.clips.flatMap((clip) => [clip.assetId, clip.visual?.imageId]));
     for (const [id, source] of this.sources) {
       if (used.has(id)) continue;
       this.sources.delete(id);
@@ -120,6 +127,7 @@ export class PreviewPlayer {
     for (const source of this.sources.values()) source.then((s) => s.close()).catch(() => undefined);
     this.sources.clear();
     this.painter.dispose();
+    this.visuals.dispose();
   }
 
   private frameNow = (): number => {
@@ -145,13 +153,14 @@ export class PreviewPlayer {
 
     const needed = new Set(layers.map(({ clip }) => clip.id));
     for (const { clip } of layers) {
-      if (clip.text) continue;
+      if (clip.text || clip.visual) continue;
       const frames = this.framesOf(clip);
       if (jumpedBack || !playing) frames.stop();
       if (playing) frames.play(frame);
       else frames.show(frame);
     }
     if (playing) {
+      this.visuals.prepare(time, time + SOUND_AHEAD);
       for (const clip of this.comingUp(time)) {
         needed.add(clip.id);
         const frames = this.framesOf(clip);
@@ -166,7 +175,7 @@ export class PreviewPlayer {
 
   private comingUp(time: number): Clip[] {
     const visible = new Set(tracksOf(this.project, 'video').filter((track) => !track.hidden).map((track) => track.id));
-    return this.project.clips.filter((clip) => visible.has(clip.trackId) && clip.start > time && clip.start <= time + AHEAD && clipEnd(clip) > time);
+    return this.project.clips.filter((clip) => visible.has(clip.trackId) && !clip.visual && clip.start > time && clip.start <= time + AHEAD && clipEnd(clip) > time);
   }
 
   private framesOf(clip: Clip): ClipFrames {
@@ -199,6 +208,10 @@ export class PreviewPlayer {
       const { clip } = layer;
       if (clip.text) {
         const picture = this.textOf(layer);
+        return { found: picture && { picture: picture as PictureFrame | null, frame, exact: true }, failed: false };
+      }
+      if (isVisual(clip)) {
+        const picture = this.visuals.frameOf(clip, frame);
         return { found: picture && { picture: picture as PictureFrame | null, frame, exact: true }, failed: false };
       }
       const frames = this.clips.get(clip.id);
@@ -259,8 +272,8 @@ export class PreviewPlayer {
 
   private report(layers: readonly Layer[]) {
     const problems = new Map(layers.flatMap(({ clip }) => {
-      const error = this.clips.get(clip.id)?.error;
-      return error === undefined ? [] : [[clip.assetId ?? '', error] as const];
+      const error = isVisual(clip) ? this.visuals.errorOf(clip) : this.clips.get(clip.id)?.error;
+      return error === undefined ? [] : [[clip.assetId ?? clip.visual?.imageId ?? '', error] as const];
     }));
     const key = [...problems.keys()].join();
     if (key === this.problems) return;

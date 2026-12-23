@@ -77,7 +77,7 @@ export function withLane(project: Project, trackId: string, lane: Lane): Project
   return { ...project, clips: [...project.clips.filter((clip) => clip.trackId !== trackId), ...lane] };
 }
 
-const requireClip = (project: Project, clipId: string): Clip => {
+export const requireClip = (project: Project, clipId: string): Clip => {
   const clip = project.clips.find((c) => c.id === clipId);
   if (!clip) throw new EditError('This clip is no longer on the timeline.');
   return clip;
@@ -88,7 +88,7 @@ function ensureTrack(project: Project, kind: TrackKind, trackId?: string): { pro
   return track ? { project, track } : addTrack(project, kind);
 }
 
-function updateClip(project: Project, clipId: string, change: (clip: Clip, lane: Clip[]) => Clip): Project {
+export function updateClip(project: Project, clipId: string, change: (clip: Clip, lane: Clip[]) => Clip): Project {
   const clip = requireClip(project, clipId);
   const lane = trackLane(project, clip.trackId);
   const changed = change(clip, lane);
@@ -146,15 +146,20 @@ export function placeAt(source: Project, assetId: string, playhead: Micros, trac
   const clip = { ...PLAIN_CLIP, assetId, start: playhead, duration, sourceStart: micros(0), still, muted: kind === 'video' && !options.withSound };
   const tracks = tracksOf(source, kind);
   const chosen = tracks.find((track) => track.id === trackId);
-  if (kind === 'audio') return placeFreely(source, kind, clip, chosen, ...tracks);
-  // Behind another picture it would not be seen.
-  const taken = tracks.findIndex((track) => trackLane(source, track.id).some((c) => c.start < playhead + duration && clipEnd(c) > playhead));
+  return kind === 'audio' ? placeFreely(source, kind, clip, chosen, ...tracks) : placeInFront(source, clip, trackId);
+}
+
+/** Puts a picture on a track where nothing covers it. */
+export function placeInFront(source: Project, clip: Omit<Clip, 'id' | 'trackId'>, trackId?: string): EditResult {
+  const tracks = tracksOf(source, 'video');
+  const chosen = tracks.find((track) => track.id === trackId);
+  const taken = tracks.findIndex((track) => trackLane(source, track.id).some((c) => c.start < clip.start + clip.duration && clipEnd(c) > clip.start));
   const open = taken < 0 ? tracks : tracks.slice(0, taken);
-  return placeFreely(source, kind, clip, ...(chosen && open.includes(chosen) ? [chosen] : []), ...open.toReversed());
+  return placeFreely(source, 'video', clip, ...(chosen && open.includes(chosen) ? [chosen] : []), ...open.toReversed());
 }
 
 /** Puts a clip on the first of these tracks with room for it, or on a new one. */
-function placeFreely(source: Project, kind: TrackKind, placed: Omit<Clip, 'id' | 'trackId'>, ...candidates: (Track | undefined)[]): EditResult {
+export function placeFreely(source: Project, kind: TrackKind, placed: Omit<Clip, 'id' | 'trackId'>, ...candidates: (Track | undefined)[]): EditResult {
   const end = placed.start + placed.duration;
   const free = candidates.find((track) => track && !track.locked && !trackLane(source, track.id).some((clip) => clip.start < end && clipEnd(clip) > placed.start));
   const { project, track } = free ? { project: source, track: free } : addTrack(source, kind);
@@ -328,6 +333,7 @@ export function freezeFrame(project: Project, playhead: Micros, clipId?: string,
   const lane = track ? trackLane(project, track.id) : [];
   const clip = lane.findLast((c) => under(c) && (clipId === undefined || c.id === clipId)) ?? lane.findLast(under);
   if (!track || !clip) throw new EditError('Put the playhead on a video first.');
+  if (clip.visual) throw new EditError('A visualizer can’t be frozen. Save the picture with the camera button and add it as an image.');
   if (clip.still) throw new EditError('This is already a still picture. Drag its edges to change its length.');
   const frozen: Clip = {
     ...PLAIN_CLIP,
@@ -494,7 +500,7 @@ export function copy(project: Project, target: EditTarget): Clipboard {
     clips = [clip];
     range = { start: clip.start, end: clipEnd(clip) };
   }
-  const used = new Set(clips.map((clip) => clip.assetId));
+  const used = new Set(clips.flatMap((clip) => [clip.assetId, clip.visual?.imageId]));
   return {
     length: micros(range.end - range.start),
     clips: clips.map((clip) => ({ ...clip, start: micros(clip.start - range.start) })),

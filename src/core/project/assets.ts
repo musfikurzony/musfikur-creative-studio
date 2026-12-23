@@ -38,12 +38,18 @@ export function replaceAsset(project: Project, assetId: string, item: MediaItem)
   return {
     ...project,
     assets: assets.map((asset) => (asset.id === assetId ? toAsset(item) : asset)),
-    clips: project.clips.map((clip) => (clip.assetId === assetId ? { ...clip, assetId: item.id } : clip)),
+    clips: project.clips.map((clip) => {
+      if (clip.assetId === assetId) return { ...clip, assetId: item.id };
+      return clip.visual?.imageId === assetId ? { ...clip, visual: { ...clip.visual, imageId: item.id } } : clip;
+    }),
   };
 }
 
 /** Refuses when clips still need the file, so the timeline can never point at nothing. */
 export function removeAsset(project: Project, assetId: string): Project {
+  if (project.clips.some((clip) => clip.visual?.imageId === assetId)) {
+    throw new EditError('A visualizer shows this image. Choose another one there first.');
+  }
   if (project.clips.some((clip) => clip.assetId === assetId)) {
     throw new EditError('This file is used on the timeline. Remove its clips first.');
   }
