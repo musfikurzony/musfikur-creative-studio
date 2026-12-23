@@ -7,7 +7,7 @@ const visible = (text: string | RegExp) => ({ hasText: text, visible: true });
 test('every page shows the version and who made the app', async ({ page }) => {
   const { version } = JSON.parse(await readFile('package.json', 'utf8')) as { version: string };
   const footer = page.locator('footer').filter(visible('© 2026 Musfikur Rahman'));
-  for (const path of ['/', '/projects', '/workspaces/export']) {
+  for (const path of ['/', '/projects', '/workspaces/export', '/workspaces/ai']) {
     await page.goto(path);
     await expect(footer).toContainText(`Version ${version}`);
   }

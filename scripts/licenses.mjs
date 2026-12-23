@@ -22,4 +22,8 @@ for (const [folder, { dev, devOptional, optional }] of Object.entries(packages).
   const texts = licenseFiles(folder).map((path) => readFileSync(path, 'utf8').trim());
   sections.push([`${name} ${version} (${license})`, address.replace(/^git\+/, ''), ...texts].join('\n\n'));
 }
+// The AI models are not packages. Both are under the Apache License 2.0, whose text comes with transformers.js.
+const { models } = JSON.parse(readFileSync('src/services/ai/models.json', 'utf8'));
+const apache = licenseFiles('node_modules/@huggingface/transformers').map((path) => readFileSync(path, 'utf8').trim());
+for (const { name, license, source, revision } of Object.values(models)) sections.push([`AI model: ${name} (${license})`, `https://huggingface.co/${source}/tree/${revision}`, ...apache].join('\n\n'));
 writeFileSync('public/licenses.txt', sections.join(`\n\n${'='.repeat(80)}\n\n`) + '\n');

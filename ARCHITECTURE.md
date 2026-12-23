@@ -195,6 +195,27 @@ do not expect it show with wrong contrast. The app writes the usual limited rang
 **MP4 files get MP3 sound where a browser cannot make AAC.** Chrome and Edge on Windows and Mac can. Room for the index is reserved at the
 start of the file, so that a video can start playing while it is still being downloaded.
 
+## AI Studio
+
+**Every helper is a module of its own** (`features/ai/helpers.ts` lists them). A helper has a form, finds something out in a worker, and then
+changes the project with the same commands as the editor, as one step that can be undone. No other part of the app knows about them.
+What can be calculated without a browser is in `core/ai` and has unit tests.
+
+**Models run on the user's device** with ONNX Runtime: Whisper base for speech and MODNet for people. There is no server, account or key.
+`services/ai/models.json` pins their versions and SHA-256 sums. `npm run models` fetches them at build time into `public/models`, which is
+not in git, in parts of 20 MB because a file on Cloudflare Pages may have 25 MB at most. The app downloads them from its own address when
+they are first needed, checks them, and keeps them in the browser's cache storage. `npm run deploy` stops if they are missing.
+
+**One helper works at a time** (`stores/aiStore.ts`), in a worker that is closed afterwards, which gives the memory of the model back.
+The models use up to four processor cores. That needs `Cross-Origin-Opener-Policy` and `Cross-Origin-Embedder-Policy`.
+The version of ONNX Runtime for graphics cards is not used, as its file is over the limit of Cloudflare Pages.
+
+**Long speech is cut at quiet moments** into pieces of up to 28 seconds, since the model hears 30 at a time. Silent pieces are skipped,
+because the model invents words for them.
+
+**A paid service could be added** by replacing a function in `services/ai/requests.ts`. It must go through a Pages Function that holds the
+key as a secret and checks who is asking. A key must never be in the frontend.
+
 ## Changes from the original specification
 
 | Specification | Now | Reason |
@@ -208,8 +229,7 @@ Added: `zod` (validation), `idb` (IndexedDB with promises), `react-router`, `rea
 ## Security
 
 `public/_headers` sets a strict Content Security Policy for Cloudflare Pages: only the app's own scripts run, and `eval`
-is blocked. zod is set to `jitless` because of this. `'wasm-unsafe-eval'` allows only WebAssembly, for the MP3 and FLAC encoders. FFmpeg.wasm's multi-threaded
-build would need `Cross-Origin-Opener-Policy` and `Cross-Origin-Embedder-Policy`. `npm run dev` and `npm run preview`
+is blocked. zod is set to `jitless` because of this. `'wasm-unsafe-eval'` allows only WebAssembly, for the MP3 and FLAC encoders and the AI models. `npm run dev` and `npm run preview`
 do not apply this file. To test with it, run `npm run build` then `npx wrangler pages dev`.
 
 Optional cloud APIs should be Pages Functions in this project, so everything stays on the `pages.dev` address.

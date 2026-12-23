@@ -2,6 +2,7 @@ import { amplify, compressor, gate, limiter } from './effects/dynamics';
 import { graphicEq, highPass, lowPass, parametricEq } from './effects/filters';
 import { noiseReduction } from './effects/noiseReduction';
 import { chorus, delay, echo, flanger, reverb, stereoWidth } from './effects/space';
+import { isolateVoice, reduceVocals } from './effects/voice';
 import type { EffectDefinition, Params } from './types';
 
 /** Every effect, in the order of the menu. To add one, write its module and list it here. */
@@ -15,6 +16,8 @@ export const EFFECTS: readonly EffectDefinition[] = [
   limiter,
   noiseReduction,
   gate,
+  reduceVocals,
+  isolateVoice,
   reverb,
   echo,
   delay,

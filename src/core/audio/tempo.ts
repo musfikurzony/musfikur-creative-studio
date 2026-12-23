@@ -2,6 +2,7 @@ import { Fft, hann } from '../dsp/fft';
 
 const SIZE = 1024;
 const BANDS = 24;
+const REACTS = 0.7;
 
 /** Follows how suddenly the sound changes. Beats show up as peaks. */
 export class OnsetTracker {
@@ -34,6 +35,11 @@ export class OnsetTracker {
       this.input.copyWithin(0, SIZE / 4);
       this.filled = SIZE - SIZE / 4;
     }
+  }
+
+  /** The moment of a step. A new sound changes the measurement most when it is a good part inside the window. */
+  secondsAt(step: number): number {
+    return (step + REACTS * 4) / this.framesPerSecond;
   }
 
   finish(): number[] {

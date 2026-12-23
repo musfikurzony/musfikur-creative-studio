@@ -1,7 +1,7 @@
 {
   "name": "musfikur-creative-studio",
   "private": true,
-  "version": "0.13.1",
+  "version": "0.14.0",
   "description": "Browser-based audio and video editing platform. Create. Edit. Visualize.",
   "author": "Musfikur Rahman",
   "type": "module",
@@ -9,8 +9,9 @@
     "node": ">=22.22.0"
   },
   "scripts": {
-    "dev": "vite",
-    "build": "npm run licenses && tsc -b && vite build",
+    "dev": "node scripts/models.mjs --optional && vite",
+    "models": "node scripts/models.mjs",
+    "build": "node scripts/models.mjs --optional && npm run licenses && tsc -b && vite build",
     "licenses": "node scripts/licenses.mjs",
     "preview": "vite preview",
     "typecheck": "tsc -b",
@@ -19,7 +20,7 @@
     "test:watch": "vitest",
     "e2e": "playwright test",
     "check": "npm run lint && npm run test && npm run build",
-    "deploy": "npm run build && wrangler pages deploy --branch main"
+    "deploy": "npm run models && npm run build && wrangler pages deploy --branch main"
   },
   "dependencies": {
     "@fontsource-variable/archivo": "^5.3.1",
@@ -28,6 +29,7 @@
     "@fontsource/jetbrains-mono": "^5.3.1",
     "@fontsource/montserrat": "^5.3.1",
     "@fontsource/playfair-display": "^5.3.1",
+    "@huggingface/transformers": "^4.3.2",
     "@mediabunny/flac-encoder": "^1.66.8",
     "@mediabunny/mp3-encoder": "^1.66.8",
     "idb": "^8.0.4",

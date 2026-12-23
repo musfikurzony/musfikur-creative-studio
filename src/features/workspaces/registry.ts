@@ -64,12 +64,12 @@ export const WORKSPACES: readonly Workspace[] = [
     shortName: 'AI',
     icon: Sparkles,
     accent: NEUTRAL,
-    summary: 'Optional helpers for slow jobs. Editing will never depend on them.',
+    summary: 'Optional helpers for slow jobs. They run on this device, without an account or costs.',
+    started: 'Ready to use.',
     layout: 'page',
     planned: [
-      { title: 'Speech', phase: 14, items: ['Speech to text', 'Automatic subtitles', 'Text to speech'] },
-      { title: 'Sound', phase: 14, items: ['Voice isolation', 'Background noise removal', 'Vocal reduction', 'Silence removal', 'Beat sync'] },
-      { title: 'Picture', phase: 14, items: ['Scene detection', 'Background removal', 'Automatic reframing', 'Video enhancement'] },
+      { title: 'Speech', phase: 15, items: ['Text to speech'] },
+      { title: 'Picture', phase: 15, items: ['Sharper video from small files'] },
     ],
   },
   {

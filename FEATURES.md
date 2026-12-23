@@ -166,6 +166,23 @@ Saved pictures are full size, up to 4K.
 | Queue | Audio and video exports wait for each other. Each can be cancelled |
 | Watch the result | The finished file plays in the Export Center, and can be added to the project |
 
+## Done (Phase 14)
+
+Everything runs on the user's device. Nothing is uploaded, and the rest of the app does not depend on it.
+
+| Feature | Notes |
+|---|---|
+| Automatic subtitles | From speech, for a track or everything. Twenty languages to choose from, or found out. Best in English, and clearly weaker in languages such as Bengali. Can translate to English and save as text |
+| Remove pauses | Finds silence with adjustable limits, shows how much would go, and cuts all tracks alike so that they stay together |
+| Clean up a voice | Finds a moment without speech, learns the noise and adds the effects against it |
+| Vocals | Turns down or keeps what is in the middle of a stereo song. Not a full separation of instruments |
+| Cut to the beat | Makes the clips of a track last a number of beats |
+| Remove the background | People in photos and videos. The result is a new file; the sound and the original stay |
+| Automatic reframing | Fills the project's shape and follows people, or movement if there are none, with keyframes |
+| Split into scenes | Finds cuts to the exact frame |
+| Improve light and color | Sets exposure, contrast and white balance with the usual sliders |
+| Models | Downloaded once from this site, checked, kept on the device, and removable |
+
 ## Pending (part of the interface, not built yet)
 
 | Feature | Phase |
@@ -176,5 +193,5 @@ Saved pictures are full size, up to 4K.
 
 | Area | Phase |
 |---|---|
-| AI Studio | 14 |
+| Text to speech, sharper video from small files | Open. Free models are too large or not free for every use |
 | Optimization, optional cloud sync | 15 |

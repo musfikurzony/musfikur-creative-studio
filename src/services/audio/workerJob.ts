@@ -2,19 +2,21 @@ import { NeedsPageDecoderError } from '../media/NeedsPageDecoderError';
 
 /** How a long job in a worker talks to the page. */
 export type JobMessage<Result> =
-  | { type: 'progress'; fraction: number }
+  | { type: 'progress'; fraction: number; stage?: string | undefined }
   | { type: 'done'; result: Result }
   | { type: 'needs-page' }
   | { type: 'failed'; message: string };
 
-type Work<Input, Result> = (input: Input, onProgress: (fraction: number) => void) => Promise<Result>;
+/** `stage` says what is being done, for work with different parts. */
+export type Report = (fraction: number, stage?: string) => void;
+type Work<Input, Result> = (input: Input, onProgress: Report) => Promise<Result>;
 
 /** Runs in the worker. */
 export function serveJob<Input, Result>(work: Work<Input, Result>): void {
   const post = (message: JobMessage<Result>) => self.postMessage(message);
   self.onmessage = async ({ data }: MessageEvent<Input>) => {
     try {
-      post({ type: 'done', result: await work(data, (fraction) => post({ type: 'progress', fraction })) });
+      post({ type: 'done', result: await work(data, (fraction, stage) => post({ type: 'progress', fraction, stage })) });
     } catch (error) {
       if (error instanceof NeedsPageDecoderError) post({ type: 'needs-page' });
       else post({ type: 'failed', message: error instanceof Error ? error.message : 'This file can’t be read.' });
@@ -29,7 +31,7 @@ export function serveJob<Input, Result>(work: Work<Input, Result>): void {
 export function runJob<Input, Result>(
   worker: Worker,
   input: Input,
-  { onProgress, signal, fallback }: { onProgress(fraction: number): void; signal: AbortSignal; fallback(): Promise<Work<Input, Result>> },
+  { onProgress, signal, fallback }: { onProgress: Report; signal: AbortSignal; fallback(): Promise<Work<Input, Result>> },
 ): Promise<Result> {
   return new Promise((resolve, reject) => {
     const stop = () => {
@@ -39,15 +41,15 @@ export function runJob<Input, Result>(
     if (signal.aborted) return stop();
     signal.addEventListener('abort', stop, { once: true });
     worker.onmessage = ({ data }: MessageEvent<JobMessage<Result>>) => {
-      if (data.type === 'progress') return onProgress(data.fraction);
+      if (data.type === 'progress') return onProgress(data.fraction, data.stage);
       worker.terminate();
       if (data.type === 'done') resolve(data.result);
       else if (data.type === 'failed') reject(new Error(data.message));
       else {
-        const report = (fraction: number) => {
+        const report: Report = (fraction, stage) => {
           // The only way to stop work that runs on the page.
           signal.throwIfAborted();
-          onProgress(fraction);
+          onProgress(fraction, stage);
         };
         fallback()
           .then((work) => work(input, report))

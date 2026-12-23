@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { EffectChain, chainLatency } from './EffectChain';
 import { NoiseProfiler } from './effects/noiseReduction';
-import { EFFECTS } from './registry';
+import { EFFECTS, findEffect, resolveParams } from './registry';
 import type { Params } from './types';
 
 const RATE = 48_000;
@@ -149,4 +149,38 @@ it('lines up tracks with different delays', () => {
   data[0] = 1;
   chain.process(data, new Float32Array(300));
   expect(data.indexOf(1)).toBe(100);
+});
+
+describe('voice effects', () => {
+  const RATE = 48_000;
+  const level = (sound: Float32Array, hz: number) => {
+    let [re, im] = [0, 0];
+    for (let i = 12_000; i < 36_000; i++) {
+      re += (sound[i] as number) * Math.cos((2 * Math.PI * hz * i) / RATE);
+      im += (sound[i] as number) * Math.sin((2 * Math.PI * hz * i) / RATE);
+    }
+    return (2 * Math.hypot(re, im)) / 24_000;
+  };
+  /** A voice in the middle, a guitar on the left, keys on the right, and a bass in the middle. */
+  const run = (type: string) => {
+    const tone = (hz: number, i: number) => 0.2 * Math.sin((2 * Math.PI * hz * i) / RATE);
+    const left = Float32Array.from({ length: RATE }, (_, i) => tone(440, i) + tone(1200, i) + tone(60, i));
+    const right = Float32Array.from({ length: RATE }, (_, i) => tone(440, i) + tone(3000, i) + tone(60, i));
+    const effect = findEffect(type);
+    if (!effect) throw new Error(type);
+    const processor = effect.create(RATE);
+    processor.update(resolveParams(effect, {}), {});
+    for (let at = 0; at < RATE; at += 500) processor.process(left.subarray(at, at + 500), right.subarray(at, at + 500));
+    return { voice: level(left, 440), guitar: level(left, 1200), keys: level(right, 3000), bass: level(left, 60) };
+  };
+  it('turns the voice down and leaves the rest', () => {
+    const { voice, guitar, keys, bass } = run('reduce-vocals');
+    expect(voice).toBeLessThan(0.02);
+    for (const other of [guitar, keys, bass]) expect(other).toBeGreaterThan(0.17);
+  });
+  it('keeps only the voice', () => {
+    const { voice, guitar, keys, bass } = run('isolate-voice');
+    expect(voice).toBeGreaterThan(0.17);
+    for (const other of [guitar, keys, bass]) expect(other).toBeLessThan(0.02);
+  });
 });

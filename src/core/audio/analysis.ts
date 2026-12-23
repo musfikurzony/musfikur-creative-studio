@@ -1,5 +1,6 @@
 import { Biquad, type Coefficients } from '../dsp/biquad';
 import { Fft, hann } from '../dsp/fft';
+import { trackBeats } from '../ai/beats';
 import { gainToDb } from '../dsp/types';
 import { estimateTempo, OnsetTracker } from './tempo';
 
@@ -18,6 +19,8 @@ export interface SoundAnalysis {
   levels: Float32Array;
   /** Beats per minute. Null when there is no steady beat. */
   tempo: number | null;
+  /** The moments of the beats, in seconds. */
+  beats: number[];
   /** Average level per band in dB, evenly spaced on a logarithmic scale. */
   spectrum: Float32Array;
   /** Columns of SPECTRUM_BANDS levels from 0 to 255, low frequencies first. */
@@ -145,6 +148,8 @@ export class SoundAnalyzer {
     if (this.windowFrames > 0) this.endWindow();
     if (this.transforms === 0) this.transform();
     this.endSilence(this.frames / this.rate);
+    const onsets = this.onsets.finish();
+    const tempo = estimateTempo(onsets, this.onsets.framesPerSecond);
     return {
       seconds: this.frames / this.rate,
       peak: gainToDb(this.peak),
@@ -153,7 +158,8 @@ export class SoundAnalyzer {
       clipping: { count: this.clipCount, times: this.clipTimes },
       silences: this.silences,
       levels: Float32Array.from(this.levels),
-      tempo: estimateTempo(this.onsets.finish(), this.onsets.framesPerSecond),
+      tempo,
+      beats: tempo === null ? [] : trackBeats(onsets, this.onsets.framesPerSecond, tempo).map((step) => this.onsets.secondsAt(step)),
       spectrum: Float32Array.from(this.sums, (sum) => 10 * Math.log10(sum / Math.max(1, this.transforms) + 1e-10)),
       spectrogram: this.spectrogram,
       columns: this.columns,

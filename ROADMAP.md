@@ -17,5 +17,5 @@ Each phase is a tested release. The next one starts only after the current one p
 | **11. Audio with video** | Edit both together | **Done** |
 | **12. Visualizer** | Animation driven by music | **Done** |
 | **13. Rendering** | Export video | **Done** |
-| 14. AI Studio | Optional helpers | Everything else still works with AI switched off |
+| **14. AI Studio** | Optional helpers | **Done** |
 | 15. Optimization | Large projects, cloud sync | Performance targets are met on a mid-range laptop |

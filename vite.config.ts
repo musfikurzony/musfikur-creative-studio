@@ -27,10 +27,21 @@ const versionFile = (): Plugin => ({
   closeBundle: () => writeFile('dist/version.json', JSON.stringify({ version })),
 });
 
+/** Lets AI models use several processor cores. The same as in public/_headers. */
+const ISOLATION = { 'Cross-Origin-Opener-Policy': 'same-origin', 'Cross-Origin-Embedder-Policy': 'require-corp' };
+
 export default defineConfig({
   define: { __APP_VERSION__: JSON.stringify(version) },
   plugins: [react(), tailwindcss(), pagesCopies(), versionFile()],
-  resolve: { alias: { '@': new URL('./src', import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1') } },
+  resolve: {
+    alias: {
+      '@': new URL('./src', import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1'),
+      // The version for graphics cards is larger than a file on Cloudflare Pages can be.
+      'onnxruntime-web/webgpu': 'onnxruntime-web/wasm',
+    },
+  },
+  server: { headers: ISOLATION },
+  preview: { headers: ISOLATION },
   // React, the router and zod load up front. Screens are split into their own files.
   build: { chunkSizeWarningLimit: 600 },
   // Lets workers load the encoders only when they are needed.

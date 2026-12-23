@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.14.0 (2026-12-23), Phase 14: AI Studio
+
+- Nine optional helpers that run on the user's device, without an account, costs or keys
+- Automatic subtitles in many languages, with translation to English and saving as text
+- Removing pauses, cleaning up a voice, turning vocals down or keeping only them, and cutting to the beat
+- Removing the background of photos and videos of people, and automatic reframing
+- Splitting a finished video into its scenes, and improving light and color
+- Two effects for the Audio Studio: Reduce vocals and Isolate voice
+
 ## 0.13.1 (2026-12-23)
 
 - Fixed: a file with a long name pushed its buttons out of the Tools panel, so it could not be added to the timeline
