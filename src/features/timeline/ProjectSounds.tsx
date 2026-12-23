@@ -20,7 +20,7 @@ export function ProjectSounds({ project }: { project: Project }) {
 
   async function add(assetId: string) {
     try {
-      const clipId = await useProjectStore.getState().addAudioClip(project.id, assetId);
+      const clipId = await useProjectStore.getState().addAudioClip(project.id, assetId, useEditorStore.getState().trackId);
       useEditorStore.getState().selectClip(clipId);
     } catch (error) {
       notify({ tone: 'error', title: 'The sound wasn’t added', detail: errorMessage(error) });

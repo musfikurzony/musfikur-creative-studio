@@ -60,11 +60,20 @@ Status: **Done** means built and tested. **Planned** means not built.
 | Editing keys and guide | `S`, `Ctrl` + `Z`/`Y`/`X`/`C`/`V`/`D`/`A`, `Delete`, `[`, `]`, `Esc`. The **?** button explains everything |
 | Replace a missing file | Keeps all edits |
 
+## Done (Phase 5)
+
+| Feature | Notes |
+|---|---|
+| Multiple audio tracks | Up to 32. Rename, reorder by dragging or menu, delete |
+| Mute, solo and lock | A locked track refuses every edit and says why |
+| Volume and pan | -60 to +12 dB. Heard at once while dragging. Double-click resets |
+| Clips between tracks | By dragging or in the Clip panel |
+| Snap to grid | Follows the zoom level |
+
 ## Pending (part of the interface, not built yet)
 
 | Feature | Phase |
 |---|---|
-| Snap to a time grid | 5 |
 | Joining different recordings into one clip | 7, needs audio export |
 | HEIC photos, album art from audio files | Not scheduled |
 
@@ -72,7 +81,6 @@ Status: **Done** means built and tested. **Planned** means not built.
 
 | Area | Phase |
 |---|---|
-| Multitrack audio | 5 |
 | Audio effects, recording, analysis | 6 |
 | Audio export | 7 |
 | Video preview and timeline | 8 |

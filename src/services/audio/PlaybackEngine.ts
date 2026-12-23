@@ -1,5 +1,6 @@
 import { clipEnd, type Clip } from '@/core/timeline/timeline';
 import { micros, microsToSeconds, secondsToMicros, type Micros } from '@/core/time/micros';
+import type { TrackMix } from '@/core/timeline/mix';
 import { ClipStream } from './ClipStream';
 import type { AudioReader } from './openAudio';
 
@@ -21,10 +22,20 @@ interface Session {
   startTime: number;
   from: Micros;
   output: GainNode;
+  tracks: Map<string, TrackChannel>;
   streams: Set<ClipStream>;
   sources: Set<AudioBufferSourceNode>;
   stopped: boolean;
 }
+
+/** Where the clips of one track come together. */
+interface TrackChannel {
+  gain: GainNode;
+  panner: StereoPannerNode;
+}
+
+/** How quickly volume and pan follow a slider. Fast enough to feel direct, slow enough not to crackle. */
+const MIX_SMOOTHING_SECONDS = 0.015;
 
 /**
  * Plays the timeline through Web Audio.
@@ -38,6 +49,7 @@ interface Session {
 export class PlaybackEngine {
   private context: AudioContext | undefined;
   private clips: readonly Clip[] = [];
+  private mix: ReadonlyMap<string, TrackMix> = new Map();
   private duration = micros(0);
   private position = micros(0);
   private session: Session | undefined;
@@ -53,7 +65,8 @@ export class PlaybackEngine {
 
   /** Replaces what is on the timeline. If it is playing, it carries on from the same place. */
   setClips(clips: readonly Clip[]): void {
-    if (clips === this.clips) return;
+    // Saving anything gives new objects. Only a real difference is worth interrupting the sound for.
+    if (clips === this.clips || JSON.stringify(clips) === JSON.stringify(this.clips)) return;
     this.clips = clips;
     this.duration = micros(clips.reduce((end, clip) => Math.max(end, clipEnd(clip)), 0));
     const used = new Set(clips.map((clip) => clip.assetId));
@@ -61,6 +74,37 @@ export class PlaybackEngine {
 
     if (this.session) void this.restart(this.getPosition());
     else this.position = this.clamp(this.position);
+  }
+
+  /** Changes volume, pan, mute and solo without interrupting playback. */
+  setMix(mix: ReadonlyMap<string, TrackMix>): void {
+    this.mix = mix;
+    const { session, context } = this;
+    if (!session || !context) return;
+    for (const [trackId, { gain, panner }] of session.tracks) {
+      const target = this.mixOf(trackId);
+      gain.gain.setTargetAtTime(target.gain, context.currentTime, MIX_SMOOTHING_SECONDS);
+      panner.pan.setTargetAtTime(target.pan, context.currentTime, MIX_SMOOTHING_SECONDS);
+    }
+  }
+
+  private mixOf(trackId: string): TrackMix {
+    return this.mix.get(trackId) ?? { gain: 1, pan: 0 };
+  }
+
+  private channelFor(trackId: string, session: Session, context: AudioContext): GainNode {
+    let channel = session.tracks.get(trackId);
+    if (!channel) {
+      const { gain, pan } = this.mixOf(trackId);
+      channel = {
+        gain: new GainNode(context, { gain }),
+        // Always stereo, so that mono sounds in the middle are not turned down.
+        panner: new StereoPannerNode(context, { pan, channelCount: 2, channelCountMode: 'explicit' }),
+      };
+      channel.gain.connect(channel.panner).connect(session.output);
+      session.tracks.set(trackId, channel);
+    }
+    return channel.gain;
   }
 
   /** What is being heard right now, allowing for the delay of speakers and headphones. */
@@ -110,7 +154,7 @@ export class PlaybackEngine {
     const context = this.getContext();
     const output = new GainNode(context, { gain: 0 });
     output.connect(context.destination);
-    const session: Session = { startTime: Infinity, from, output, streams: new Set(), sources: new Set(), stopped: false };
+    const session: Session = { startTime: Infinity, from, output, tracks: new Map(), streams: new Set(), sources: new Set(), stopped: false };
     this.session = session;
     this.events.onStatus('starting');
 
@@ -166,7 +210,7 @@ export class PlaybackEngine {
     let frame = Math.round(session.startTime * sampleRate) + frameSpan(clip, session.from, sampleRate).first;
     try {
       for (let block = await opened.first; block && !session.stopped; block = await opened.stream.next()) {
-        this.scheduleBlock(block, frame, session, context);
+        this.scheduleBlock(block, frame, this.channelFor(clip.trackId, session, context), session, context);
         frame += block[0]?.length ?? 0;
         await this.waitUntil(session, () => frame / sampleRate - LOOKAHEAD_SECONDS);
       }
@@ -178,7 +222,7 @@ export class PlaybackEngine {
     }
   }
 
-  private scheduleBlock(block: Float32Array[], frame: number, session: Session, context: AudioContext) {
+  private scheduleBlock(block: Float32Array[], frame: number, destination: AudioNode, session: Session, context: AudioContext) {
     const { sampleRate } = context;
     const frames = block[0]?.length ?? 0;
     // If decoding fell behind, skip what should already have been heard and stay in time.
@@ -187,7 +231,7 @@ export class PlaybackEngine {
     const buffer = context.createBuffer(block.length, frames, sampleRate);
     block.forEach((data, channel) => buffer.copyToChannel(data as Float32Array<ArrayBuffer>, channel));
     const source = new AudioBufferSourceNode(context, { buffer });
-    source.connect(session.output);
+    source.connect(destination);
     source.onended = () => {
       source.disconnect();
       session.sources.delete(source);

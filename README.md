@@ -3,8 +3,8 @@
 Create. Edit. Visualize.
 
 A browser-based audio and video editor, built one tested milestone at a time.
-**Current release: Phase 4, audio editing.** You can create projects, import media, and cut, arrange, fade and reverse audio on a
-timeline with undo. Video tools are not built yet.
+**Current release: Phase 5, multitrack audio.** You can create projects, import media, and cut, arrange, fade and mix audio on
+several tracks with undo. Video tools are not built yet.
 See [FEATURES.md](FEATURES.md) for what works today and [ROADMAP.md](ROADMAP.md) for what comes next.
 
 ## Run it on your Windows computer

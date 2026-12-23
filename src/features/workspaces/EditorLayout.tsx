@@ -145,7 +145,7 @@ function StackedEditor({ workspace, project }: Props) {
           <Stage workspace={workspace} project={project} />
         </div>
       )}
-      <div className="h-100 border-y border-line">
+      <div className="h-[68svh] min-h-100 border-y border-line">
         <TimelineArea workspace={workspace} project={project} />
       </div>
       <div className="grid gap-8 p-4 sm:grid-cols-2">

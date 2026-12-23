@@ -1,13 +1,21 @@
-import type { MouseEvent, PointerEvent } from 'react';
+import type { MouseEvent, PointerEvent, ReactNode } from 'react';
+import { cx } from '@/components/ui/cx';
 import type { Clip, Track } from '@/core/timeline/timeline';
 import { microsToSeconds } from '@/core/time/micros';
 import { useEditorStore } from '@/stores/editorStore';
 import { AudioClip } from './AudioClip';
 
-const CLIP_HEIGHT = 136;
+/** With more than one track, clips are lower so that several fit on the screen. */
+const CLIP_HEIGHT = { alone: 136, shared: 92 };
 
 interface Props {
   track: Track;
+  header: ReactNode;
+  /** Whether this is the only track. */
+  alone: boolean;
+  active: boolean;
+  heard: boolean;
+  isDropTarget: boolean;
   clips: readonly Clip[];
   names: ReadonlyMap<string, string>;
   view: { zoom: number; from: number; to: number };
@@ -15,14 +23,18 @@ interface Props {
   handlers: Record<'onPointerDown' | 'onPointerMove' | 'onPointerUp' | 'onPointerCancel', (event: PointerEvent<HTMLElement>) => void>;
 }
 
-export function TrackRow({ track, clips, names, view, onClick, handlers }: Props) {
+export function TrackRow({ track, header, alone, active, heard, isDropTarget, clips, names, view, onClick, handlers }: Props) {
   const clipId = useEditorStore((state) => state.clipId);
   const range = useEditorStore((state) => state.range);
   const { zoom, from, to } = view;
+  const height = alone ? CLIP_HEIGHT.alone : CLIP_HEIGHT.shared;
   return (
-    <div className="border-b border-line pt-3 pb-3">
-      <h3 className="sticky left-0 inline-block px-2 pb-1.5 text-[12px] text-muted">{track.name}</h3>
-      <div data-testid="lane" className="relative select-none" style={{ height: CLIP_HEIGHT }} onClick={onClick} {...handlers}>
+    <div
+      data-track-id={track.id}
+      className={cx('border-b border-line pt-1.5 pb-2.5', active && !alone && 'bg-raised/50', isDropTarget && 'outline-2 -outline-offset-2 outline-video')}
+    >
+      {header}
+      <div data-testid="lane" className={cx('relative select-none', !heard && 'opacity-45')} style={{ height }} onClick={onClick} {...handlers}>
         {clips.map((clip) => (
           <AudioClip
             key={clip.id}
@@ -31,11 +43,12 @@ export function TrackRow({ track, clips, names, view, onClick, handlers }: Props
             zoom={zoom}
             visibleFrom={from}
             visibleTo={to}
-            height={CLIP_HEIGHT}
+            height={height}
+            locked={track.locked}
             selected={clip.id === clipId}
           />
         ))}
-        {range && (
+        {range && active && (
           <div
             data-testid="time-selection"
             className="pointer-events-none absolute inset-y-0 z-3 border-x border-video bg-video/25"

@@ -10,6 +10,9 @@ const STEPS = [
   ['Select a part', 'Drag across the waveform. On a touch screen, use the [ and ] buttons to start and end at the playhead.'],
   ['Remove a part', 'Select it, then press Delete. What follows moves up. Use Silence to keep the time empty.'],
   ['Fade', 'Drag the round dots at the top corners of a clip.'],
+  ['Tracks', 'Add a track below the others, then drag clips between them. New and pasted sounds go to the track you clicked last.'],
+  ['Mix', 'M mutes a track, S plays it alone, and the lock protects it. Double-click a slider to reset it.'],
+  ['Snap', 'The magnet makes clips stick to the time grid while you drag.'],
   ['Crossfade', 'Drag one clip over the end of another. The part they share blends.'],
 ] as const;
 

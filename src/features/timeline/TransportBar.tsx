@@ -1,4 +1,4 @@
-import { Pause, Play, SkipBack, ZoomIn, ZoomOut } from 'lucide-react';
+import { Magnet, Pause, Play, SkipBack, ZoomIn, ZoomOut } from 'lucide-react';
 import type { Ref } from 'react';
 import { buttonClass } from '@/components/ui/buttonStyles';
 import { Tip } from '@/components/ui/Tip';
@@ -6,6 +6,7 @@ import { formatTimecode } from '@/core/time/format';
 import type { Project } from '@/core/project/schema';
 import type { Micros } from '@/core/time/micros';
 import { usePlaybackStore } from '@/stores/playbackStore';
+import { useUiStore } from '@/stores/uiStore';
 import { CommandButton } from './CommandButton';
 import { EditingGuide } from './EditingGuide';
 import { MAX_ZOOM } from './zoom';
@@ -24,6 +25,7 @@ export function TransportBar({ project, duration, clockRef, onStart, onSetEdge, 
   const status = usePlaybackStore((state) => state.status);
   const active = status !== 'stopped';
   const empty = duration === 0;
+  const { snapToGrid, setSnapToGrid } = useUiStore();
 
   return (
     <div className="flex shrink-0 flex-wrap items-center gap-x-1 gap-y-1 border-b border-line px-2 py-1.5">
@@ -68,6 +70,17 @@ export function TransportBar({ project, duration, clockRef, onStart, onSetEdge, 
         ))}
       </div>
       <div className="ml-auto flex items-center gap-1">
+        <Tip label="Snap to the time grid">
+          <button
+            type="button"
+            aria-label="Snap to grid"
+            aria-pressed={snapToGrid}
+            className={buttonClass('ghost', 'icon', 'aria-pressed:bg-line aria-pressed:text-ink')}
+            onClick={() => setSnapToGrid(!snapToGrid)}
+          >
+            <Magnet size={16} aria-hidden="true" />
+          </button>
+        </Tip>
         <Tip label="Zoom out (−)">
           <button
             type="button"

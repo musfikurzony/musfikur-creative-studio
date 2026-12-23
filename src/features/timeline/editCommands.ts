@@ -17,6 +17,7 @@ import {
 import type { Project } from '@/core/project/schema';
 import * as edit from '@/core/timeline/edit';
 import type { EditResult, EditTarget } from '@/core/timeline/edit';
+import { findAudioTrack } from '@/core/timeline/tracks';
 import type { Micros } from '@/core/time/micros';
 import { errorMessage } from '@/stores/errorMessage';
 import { useEditorStore } from '@/stores/editorStore';
@@ -54,9 +55,9 @@ export const EDIT_COMMANDS: Record<CommandId, EditCommand> = {
 };
 
 /** The selected stretch of time or clip. Selections that no longer exist count as none. */
-export function targetIn(project: Project, { clipId, range } = useEditorStore.getState()): EditTarget | undefined {
+export function targetIn(project: Project, { clipId, range, trackId } = useEditorStore.getState()): EditTarget | undefined {
   if (range) {
-    const track = edit.audioTrack(project);
+    const track = findAudioTrack(project, trackId);
     return track && { trackId: track.id, range };
   }
   return clipId !== undefined && project.clips.some((clip) => clip.id === clipId) ? { clipId } : undefined;
@@ -81,7 +82,10 @@ export async function applyEdit(projectId: string, label: string, recipe: (proje
   }
   const { current } = useProjectStore.getState();
   if (!result || current.status !== 'ready' || current.id !== projectId) return false;
-  if (result.selectClip) useEditorStore.getState().selectClip(result.selectClip);
+  if (result.selectClip) {
+    const clip = current.project.clips.find((c) => c.id === result?.selectClip);
+    useEditorStore.getState().selectClip(result.selectClip, clip?.trackId);
+  }
   if (result.playhead !== undefined) {
     // The engine must know the new length first, or it would stop at the old end.
     usePlaybackStore.getState().setClips(audibleClipsOf(current.project));
@@ -98,10 +102,10 @@ export async function runCommand(id: CommandId, project: Project): Promise<void>
   const { label } = EDIT_COMMANDS[id];
   const apply = (recipe: (current: Project) => EditResult) => applyEdit(project.id, label, recipe);
 
-  if (id === 'split') return void (await apply((p) => edit.split(p, target, playhead)));
+  if (id === 'split') return void (await apply((p) => edit.split(p, target, playhead, editor.trackId)));
   if (id === 'paste') {
     const { clipboard, range } = editor;
-    if (clipboard && (await apply((p) => edit.paste(p, clipboard, playhead, range)))) clearRange();
+    if (clipboard && (await apply((p) => edit.paste(p, clipboard, playhead, range, editor.trackId)))) clearRange();
     return;
   }
   if (!target) return;

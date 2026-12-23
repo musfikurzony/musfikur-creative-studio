@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.5.0 (2026-12-23), Phase 5: multitrack audio
+
+- Up to 32 audio tracks that can be named, reordered and deleted
+- Mute, solo, lock, volume and pan, all changeable while playing
+- Drag clips between tracks, and snap to the time grid
+- More room for the timeline on phones
+- Project format version 3. Older projects are converted when opened
+
 ## 0.4.0 (2026-12-23), Phase 4: audio editing
 
 - Move, trim, split, join, cut, copy, paste, duplicate, delete, silence, reverse and fade clips

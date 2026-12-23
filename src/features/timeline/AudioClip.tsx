@@ -16,13 +16,15 @@ interface Props {
   visibleTo: number;
   height: number;
   selected: boolean;
+  /** Without handles, since nothing can be changed. */
+  locked: boolean;
 }
 
 const TITLE_HEIGHT = 24;
 /** Narrower clips have no room for handles. Zoom in to reach them. */
 const MIN_WIDTH_FOR_HANDLES = 36;
 
-export function AudioClip({ clip, name, zoom, visibleFrom, visibleTo, height, selected }: Props) {
+export function AudioClip({ clip, name, zoom, visibleFrom, visibleTo, height, selected, locked }: Props) {
   const assetId = clip.assetId ?? '';
   const entry = useWaveformStore((state) => state.waveforms[assetId]);
   const left = microsToSeconds(clip.start) * zoom;
@@ -53,8 +55,11 @@ export function AudioClip({ clip, name, zoom, visibleFrom, visibleTo, height, se
         <>
           {/* Dragging the title bar moves the clip. */}
           <div
-            data-grip={'move' satisfies Grip}
-            className="absolute inset-x-0 top-0 cursor-grab touch-none overflow-hidden rounded-t-md bg-audio/20 select-none active:cursor-grabbing"
+            data-grip={locked ? undefined : ('move' satisfies Grip)}
+            className={cx(
+              'absolute inset-x-0 top-0 overflow-hidden rounded-t-md bg-audio/20 select-none',
+              locked ? 'pointer-events-none' : 'cursor-grab touch-none active:cursor-grabbing',
+            )}
             style={{ height: TITLE_HEIGHT }}
           >
             <span
@@ -83,7 +88,7 @@ export function AudioClip({ clip, name, zoom, visibleFrom, visibleTo, height, se
               </span>
             )}
           </span>
-          {width >= MIN_WIDTH_FOR_HANDLES && (
+          {!locked && width >= MIN_WIDTH_FOR_HANDLES && (
             <>
               <TrimHandle grip="trim-start" selected={selected} />
               <TrimHandle grip="trim-end" selected={selected} />

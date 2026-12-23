@@ -1,7 +1,7 @@
 {
   "name": "musfikur-creative-studio",
   "private": true,
-  "version": "0.4.0",
+  "version": "0.5.0",
   "description": "Browser-based audio and video editing platform. Create. Edit. Visualize.",
   "type": "module",
   "engines": {

@@ -1,6 +1,7 @@
-import { NumberField } from '@/components/ui/Field';
+import { Field, NumberField } from '@/components/ui/Field';
 import type { Project } from '@/core/project/schema';
 import { moveClip, reverse, setFade, type EditResult } from '@/core/timeline/edit';
+import { audioTracks } from '@/core/timeline/tracks';
 import type { Clip } from '@/core/timeline/timeline';
 import { secondsToMicros, type Micros } from '@/core/time/micros';
 import { applyEdit } from './editCommands';
@@ -20,12 +21,31 @@ export function ClipProperties({ project, clip }: { project: Project; clip: Clip
       onCommit={(seconds) => void applyEdit(project.id, name, (p) => change(p, secondsToMicros(seconds)))}
     />
   );
+  const tracks = audioTracks(project);
   const length = toSeconds(clip.duration);
   return (
     <div className="grid gap-4">
       <p className="truncate" title={asset?.name}>
         {asset?.name ?? 'Missing file'} <span className="text-muted tabular-nums">({length} s)</span>
       </p>
+      {tracks.length > 1 && (
+        <Field label="Track">
+          {(props) => (
+            <select
+              {...props}
+              className="field"
+              value={clip.trackId}
+              onChange={({ target }) => void applyEdit(project.id, 'Move', (p) => ({ ...moveClip(p, clip.id, clip.start, target.value), selectClip: clip.id }))}
+            >
+              {tracks.map((track) => (
+                <option key={track.id} value={track.id}>
+                  {track.name}
+                </option>
+              ))}
+            </select>
+          )}
+        </Field>
+      )}
       {field('Starts at (seconds)', clip.start, 'Move', (p, time) => moveClip(p, clip.id, time))}
       <div className="grid grid-cols-2 gap-3">
         {field('Fade in (seconds)', clip.fadeIn, 'Fade in', (p, time) => setFade(p, clip.id, 'fadeIn', time), length)}

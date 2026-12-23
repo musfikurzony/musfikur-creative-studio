@@ -44,7 +44,7 @@ export interface ProjectState {
   replaceMedia(id: string, assetId: string, item: MediaItem): Promise<void>;
   /** Every change to the timeline goes through here, so that it can be undone. Edits run one after another. */
   edit(id: string, label: string, recipe: (project: Project) => Project): Promise<void>;
-  addAudioClip(id: string, assetId: string): Promise<string | undefined>;
+  addAudioClip(id: string, assetId: string, trackId?: string): Promise<string | undefined>;
   /** Does nothing when there is no such step. */
   step(direction: 'undo' | 'redo'): Promise<void>;
   duplicateProject(id: string): Promise<Project>;
@@ -166,10 +166,10 @@ export function createProjectStore(repository: ProjectRepository) {
           if (before && isOpen(id)) set({ history: record(get().history, label, before, after) });
         }),
 
-      async addAudioClip(id, assetId) {
+      async addAudioClip(id, assetId, trackId) {
         let clipId: string | undefined;
         await get().edit(id, 'Add clip', (project) => {
-          const result = appendAudioClip(project, assetId);
+          const result = appendAudioClip(project, assetId, trackId);
           clipId = result.selectClip;
           return result.project;
         });

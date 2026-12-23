@@ -71,6 +71,11 @@ describe('migrations', () => {
     expect(opened.clips).toEqual([{ ...clip, fadeIn: 0, fadeOut: 0, reversed: false }]);
   });
 
+  it('opens version 2 projects, whose tracks had no volume', () => {
+    const track = { id: 't', kind: 'audio', name: 'Audio 1', muted: true, solo: false, locked: false };
+    expect(parseProject({ ...project(), schemaVersion: 2, tracks: [track] }).tracks).toEqual([{ ...track, volume: 0, pan: 0 }]);
+  });
+
   it.each([null, 'text', {}, { schemaVersion: 1 }, { schemaVersion: 0 }])('reports damaged data: %j', (raw) => {
     expect(() => parseProject(raw)).toThrow(UnreadableProjectError);
   });

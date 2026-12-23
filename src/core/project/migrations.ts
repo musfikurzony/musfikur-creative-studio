@@ -14,6 +14,12 @@ const migrations: Record<number, Migration> = {
     if (!Array.isArray(clips)) return project;
     return { ...project, clips: clips.map((clip: object) => ({ fadeIn: 0, fadeOut: 0, reversed: false, ...clip })) };
   },
+  // Tracks have a volume and a position between left and right.
+  2: (project) => {
+    const { tracks } = project;
+    if (!Array.isArray(tracks)) return project;
+    return { ...project, tracks: tracks.map((track: object) => ({ volume: 0, pan: 0, ...track })) };
+  },
 };
 
 export type UnreadableReason = 'damaged' | 'too-new';

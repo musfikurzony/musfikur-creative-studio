@@ -9,6 +9,7 @@ import type { Project } from '../project/schema';
 import { micros } from '../time/micros';
 import * as edit from './edit';
 import { fadeGain } from './fade';
+import { findAudioTrack } from './tracks';
 import { clipEnd, timelineDuration, type Clip } from './timeline';
 
 const S = 1_000_000;
@@ -19,7 +20,7 @@ const base = addAssets(createProject('Demo', defaultSettings()), [
   sampleItem('photo', { kind: 'image', duration: null }),
 ]);
 const add = (project: Project, ...ids: string[]) => ids.reduce((p, id) => edit.appendAudioClip(p, id).project, project);
-const trackId = (project: Project) => edit.audioTrack(project)?.id ?? '';
+const trackId = (project: Project) => findAudioTrack(project)?.id ?? '';
 const lane = (project: Project) => edit.trackLane(project, trackId(project));
 const id = (project: Project, index: number) => lane(project)[index]?.id ?? '';
 const range = (project: Project, start: number, end: number) => ({

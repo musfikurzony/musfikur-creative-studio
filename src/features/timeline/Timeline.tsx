@@ -1,13 +1,18 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type MouseEvent, type PointerEvent, type ReactNode } from 'react';
+import { Plus } from 'lucide-react';
+import { buttonClass } from '@/components/ui/buttonStyles';
 import type { Project } from '@/core/project/schema';
 import { rulerTicks } from '@/core/timeline/ruler';
 import { timelineDuration } from '@/core/timeline/timeline';
+import { addTrack, audioTracks, findAudioTrack } from '@/core/timeline/tracks';
 import { formatTimecode } from '@/core/time/format';
 import { micros, microsToSeconds, secondsToMicros, type Micros } from '@/core/time/micros';
 import { useEditorStore } from '@/stores/editorStore';
 import { usePlaybackStore } from '@/stores/playbackStore';
 import { useWaveformStore } from '@/stores/waveformStore';
 import { audibleClipsOf } from './audible';
+import { applyEdit } from './editCommands';
+import { TrackHeader } from './TrackHeader';
 import { TrackRow } from './TrackRow';
 import { TransportBar } from './TransportBar';
 import { useClipGestures } from './useClipGestures';
@@ -21,7 +26,18 @@ export function Timeline({ project, empty }: { project: Project; empty: ReactNod
   const [draftDuration, setDraftDuration] = useState(duration);
   const view = useTimelineView(microsToSeconds(duration), microsToSeconds(micros(Math.max(duration, draftDuration))));
   const { viewport, zoom, width, scrollLeft } = view;
-  const { draft, handlers, wasDragged } = useClipGestures({ project, zoom, viewport, onDragStart: view.holdZoom });
+  const trackAt = (clientY: number) => {
+    const row = [...(viewport?.querySelectorAll<HTMLElement>('[data-track-id]') ?? [])].find((element) => {
+      const { top, bottom } = element.getBoundingClientRect();
+      return clientY >= top && clientY < bottom;
+    });
+    return tracks.find((track) => track.id === row?.dataset['trackId']);
+  };
+  const { draft, handlers, wasDragged } = useClipGestures({ project, zoom, viewport, onDragStart: view.holdZoom, trackAt });
+  const [dropTarget, setDropTarget] = useState<string>();
+  const lanes = audioTracks(project);
+  const activeTrackId = useEditorStore((state) => findAudioTrack(project, state.trackId)?.id);
+  const anySolo = lanes.some((track) => track.solo);
   const shown = audibleClipsOf(draft ?? project);
   const shownDuration = draft ? timelineDuration(draft) : duration;
   if (shownDuration !== draftDuration) setDraftDuration(shownDuration);
@@ -35,6 +51,7 @@ export function Timeline({ project, empty }: { project: Project; empty: ReactNod
   const scrub = useRef<Micros>(undefined);
 
   useEffect(() => usePlaybackStore.getState().setClips(audibleClipsOf({ clips, tracks })), [clips, tracks]);
+  useEffect(() => usePlaybackStore.getState().setTracks(tracks), [tracks]);
   useEffect(
     () => () => {
       usePlaybackStore.getState().dispose();
@@ -111,13 +128,13 @@ export function Timeline({ project, empty }: { project: Project; empty: ReactNod
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selectedId]);
 
-  const onLaneClick = (event: MouseEvent<HTMLElement>) => {
+  const onLaneClick = (event: MouseEvent<HTMLElement>, trackId: string) => {
     if (wasDragged.current) {
       wasDragged.current = false;
       return;
     }
     const clip = (event.target as HTMLElement).closest<HTMLElement>('[data-clip-id]');
-    useEditorStore.getState().selectClip(clip?.dataset['clipId']);
+    useEditorStore.getState().selectClip(clip?.dataset['clipId'], trackId);
     // Pressing Enter on a clip selects it too, but has no position to go to.
     if (event.detail > 0) seek(secondsToMicros((event.clientX - event.currentTarget.getBoundingClientRect().left) / zoom));
   };
@@ -158,7 +175,7 @@ export function Timeline({ project, empty }: { project: Project; empty: ReactNod
   return (
     <section aria-label="Timeline" className="flex h-full flex-col bg-surface">
       <TransportBar project={project} duration={duration} clockRef={clock} onStart={() => seek(0)} onSetEdge={setEdge} view={view} />
-      {clips.length === 0 ? (
+      {clips.length === 0 && lanes.length < 2 ? (
         <div className="grid flex-1 place-items-center overflow-y-auto">{empty}</div>
       ) : (
         <div
@@ -189,17 +206,45 @@ export function Timeline({ project, empty }: { project: Project; empty: ReactNod
                 </span>
               ))}
             </div>
-            {tracks.map((track) => (
+            {lanes.map((track) => (
               <TrackRow
                 key={track.id}
                 track={track}
+                alone={lanes.length === 1}
+                active={track.id === activeTrackId}
+                heard={!track.muted && (!anySolo || track.solo)}
+                isDropTarget={track.id === dropTarget}
+                header={
+                  <TrackHeader
+                    project={project}
+                    track={track}
+                    active={track.id === activeTrackId}
+                    width={width}
+                    trackAt={trackAt}
+                    onDropTarget={setDropTarget}
+                  />
+                }
                 clips={shown.filter((clip) => clip.trackId === track.id)}
                 names={assetNames}
                 view={{ zoom, from: visibleFrom, to: visibleTo }}
-                onClick={onLaneClick}
+                onClick={(event) => onLaneClick(event, track.id)}
                 handlers={handlers}
               />
             ))}
+            <button
+              type="button"
+              className={buttonClass('ghost', 'md', 'sticky left-2 my-2 h-8 px-2')}
+              onClick={() => {
+                let id = '';
+                void applyEdit(projectId, 'Add track', (p) => {
+                  const { project: next, track } = addTrack(p);
+                  id = track.id;
+                  return { project: next };
+                }).then((added) => added && useEditorStore.getState().selectTrack(id));
+              }}
+            >
+              <Plus size={15} aria-hidden="true" /> Add track
+            </button>
             <div
               ref={playhead}
               aria-hidden="true"

@@ -38,7 +38,6 @@ export const WORKSPACES: readonly Workspace[] = [
     started: true,
     layout: 'editor',
     planned: [
-      { title: 'Multitrack', phase: 5, items: ['Multiple tracks', 'Mute, solo and lock', 'Volume and pan', 'Snap to grid'] },
       {
         title: 'Effects, recording and analysis',
         phase: 6,
@@ -165,8 +164,8 @@ export const workspacePath = (workspace: WorkspaceId, projectId?: string): strin
 export const availability = ({ planned, started }: Workspace): string => {
   if (planned.length === 0) return 'Ready to use';
   const phases = [...new Set(planned.map((group) => group.phase))];
-  if (phases.length === 1) return `Planned for Phase ${phases[0]}`;
   const prefix = started ? 'Playback and editing work. More in' : 'Planned for';
+  if (phases.length === 1) return `${prefix} Phase ${phases[0]}`;
   const [first, last] = [Math.min(...phases), Math.max(...phases)];
   return `${prefix} Phases ${first}${last - first === phases.length - 1 && phases.length > 2 ? '–' : ' and '}${last}`;
 };

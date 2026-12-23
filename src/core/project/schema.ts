@@ -5,7 +5,7 @@ import type { Micros } from '../time/micros';
 z.config({ jitless: true });
 
 /**
- * The shared project format, version 2. This file is the single source of truth:
+ * The shared project format, version 3. This file is the single source of truth:
  * TypeScript types are derived from it and stored data is checked against it.
  *
  * Changing the shape of a saved project means raising CURRENT_SCHEMA_VERSION and
@@ -13,7 +13,7 @@ z.config({ jitless: true });
  *
  * Projects only reference media. The files themselves are stored separately and never modified.
  */
-export const CURRENT_SCHEMA_VERSION = 2;
+export const CURRENT_SCHEMA_VERSION = 3;
 
 export const MIN_CANVAS = 16;
 export const MAX_CANVAS = 7680;
@@ -53,6 +53,10 @@ const trackSchema = z.object({
   muted: z.boolean(),
   solo: z.boolean(),
   locked: z.boolean(),
+  /** In decibels. The lowest value is silence. */
+  volume: z.number().min(-60).max(12),
+  /** -1 is left, 1 is right. */
+  pan: z.number().min(-1).max(1),
 });
 
 const clipSchema = z.object({

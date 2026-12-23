@@ -1,5 +1,6 @@
 import { create } from 'zustand';
-import type { Clip } from '@/core/timeline/timeline';
+import { mixTracks } from '@/core/timeline/mix';
+import type { Clip, Track } from '@/core/timeline/timeline';
 import type { Micros } from '@/core/time/micros';
 import { PlaybackEngine, type PlaybackStatus } from '@/services/audio/PlaybackEngine';
 import { mediaRepository } from '@/services/storage';
@@ -11,6 +12,8 @@ interface PlaybackState {
   /** Changes with every jump, so the screen knows to look at the position again. */
   jumps: number;
   setClips(clips: readonly Clip[]): void;
+  /** Applies volume, pan, mute and solo at once. Also used to hear a slider while it is dragged. */
+  setTracks(tracks: readonly Track[]): void;
   toggle(): void;
   pause(): void;
   seek(position: Micros): void;
@@ -37,6 +40,7 @@ export const usePlaybackStore = create<PlaybackState>()((set, get) => {
     status: 'stopped',
     jumps: 0,
     setClips: (clips) => engine.setClips(clips),
+    setTracks: (tracks) => engine.setMix(mixTracks(tracks)),
     toggle: () => {
       if (get().status === 'stopped') {
         engine.play().catch((error: unknown) => {

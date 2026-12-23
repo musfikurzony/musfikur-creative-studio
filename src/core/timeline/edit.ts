@@ -19,6 +19,7 @@ import {
   type Lane,
 } from './lane';
 import { clipEnd, type Clip, type Track } from './timeline';
+import { addTrack, findAudioTrack } from './tracks';
 
 /**
  * The editing commands. Each takes a project and returns a changed copy, or throws an error with a
@@ -53,10 +54,12 @@ export const DEFAULT_FADE = micros(1_000_000);
 export const trackLane = (project: Pick<Project, 'clips'>, trackId: string): Clip[] =>
   sortLane(project.clips.filter((clip) => clip.trackId === trackId));
 
-const withLane = (project: Project, trackId: string, lane: Lane): Project => ({
-  ...project,
-  clips: [...project.clips.filter((clip) => clip.trackId !== trackId), ...lane],
-});
+/** Every change to a track's clips ends here, so a locked track cannot be changed by any command. */
+function withLane(project: Project, trackId: string, lane: Lane): Project {
+  const track = project.tracks.find((t) => t.id === trackId);
+  if (track?.locked) throw new EditError(`“${track.name}” is locked. Unlock it to make changes.`);
+  return { ...project, clips: [...project.clips.filter((clip) => clip.trackId !== trackId), ...lane] };
+}
 
 const requireClip = (project: Project, clipId: string): Clip => {
   const clip = project.clips.find((c) => c.id === clipId);
@@ -64,13 +67,9 @@ const requireClip = (project: Project, clipId: string): Clip => {
   return clip;
 };
 
-export const audioTrack = (project: Project): Track | undefined => project.tracks.find((track) => track.kind === 'audio');
-
-function ensureAudioTrack(project: Project): { project: Project; track: Track } {
-  const existing = audioTrack(project);
-  if (existing) return { project, track: existing };
-  const track: Track = { id: createId(), kind: 'audio', name: 'Audio 1', muted: false, solo: false, locked: false };
-  return { project: { ...project, tracks: [...project.tracks, track] }, track };
+function ensureAudioTrack(project: Project, trackId?: string): { project: Project; track: Track } {
+  const track = findAudioTrack(project, trackId);
+  return track ? { project, track } : addTrack(project);
 }
 
 function updateClip(project: Project, clipId: string, change: (clip: Clip, lane: Clip[]) => Clip): Project {
@@ -80,12 +79,12 @@ function updateClip(project: Project, clipId: string, change: (clip: Clip, lane:
   return withLane(project, clip.trackId, sortLane(lane.map((c) => (c === clip ? changed : c))));
 }
 
-/** Adds a sound after everything else on the audio track, creating the track the first time. */
-export function appendAudioClip(source: Project, assetId: string): EditResult {
+/** Adds a sound after everything else on a track, creating the first track if there is none. */
+export function appendAudioClip(source: Project, assetId: string, trackId?: string): EditResult {
   const asset = source.assets.find((a) => a.id === assetId);
   if (!asset || asset.kind !== 'audio') throw new EditError('Only audio files in this project can be added here.');
   if (!asset.duration) throw new EditError('This file has no sound in it.');
-  const { project, track } = ensureAudioTrack(source);
+  const { project, track } = ensureAudioTrack(source, trackId);
   const lane = trackLane(project, track.id);
   const clip: Clip = {
     id: createId(),
@@ -101,18 +100,17 @@ export function appendAudioClip(source: Project, assetId: string): EditResult {
   return { project: withLane(project, track.id, [...lane, clip]), selectClip: clip.id };
 }
 
-/** Moves a clip as close to `start` as its neighbours allow. Overlapping one neighbour makes a crossfade. */
-export function moveClip(project: Project, clipId: string, start: number): EditResult {
-  return {
-    project: updateClip(project, clipId, (clip, lane) => ({
-      ...clip,
-      start: nearestStart(
-        lane.filter((c) => c !== clip),
-        clip.duration,
-        start,
-      ),
-    })),
-  };
+/**
+ * Moves a clip as close to `start` as its neighbours allow, on its own track or another one.
+ * Overlapping one neighbour makes a crossfade.
+ */
+export function moveClip(project: Project, clipId: string, start: number, trackId?: string): EditResult {
+  const clip = requireClip(project, clipId);
+  const target = trackId ?? clip.trackId;
+  const rest = trackLane(project, clip.trackId).filter((c) => c !== clip);
+  const others = target === clip.trackId ? rest : trackLane(project, target);
+  const moved = { ...clip, trackId: target, start: nearestStart(others, clip.duration, start) };
+  return { project: withLane(withLane(project, clip.trackId, rest), target, sortLane([...others, moved])) };
 }
 
 /** Moves one edge of a clip to `time`, revealing or hiding part of the file. */
@@ -139,15 +137,15 @@ export function setFade(project: Project, clipId: string, side: 'fadeIn' | 'fade
   };
 }
 
-export function split(project: Project, target: EditTarget | undefined, playhead: number): EditResult {
+export function split(project: Project, target: EditTarget | undefined, playhead: number, trackId?: string): EditResult {
   if (target && 'range' in target) {
-    const { trackId, range } = target;
-    const lane = trackLane(project, trackId);
+    const { range } = target;
+    const lane = trackLane(project, target.trackId);
     const next = cutLane(cutLane(lane, range.start), range.end);
     if (next.length === lane.length) throw new EditError('The selection already starts and ends between clips.');
-    return { project: withLane(project, trackId, next) };
+    return { project: withLane(project, target.trackId, next) };
   }
-  const track = target ? requireClip(project, target.clipId).trackId : audioTrack(project)?.id;
+  const track = target ? requireClip(project, target.clipId).trackId : findAudioTrack(project, trackId)?.id;
   const lane = track ? trackLane(project, track) : [];
   if (!track || !lane.some((clip) => clip.start < playhead && clipEnd(clip) > playhead)) {
     throw new EditError('Put the playhead inside a clip first.');
@@ -204,13 +202,13 @@ export function silence(project: Project, target: EditTarget): EditResult {
     const { trackId, range } = target;
     return { project: withLane(project, trackId, removeSpan(trackLane(project, trackId), range.start, range.end, false)) };
   }
-  requireClip(project, target.clipId);
-  return { project: { ...project, clips: project.clips.filter((clip) => clip.id !== target.clipId) } };
+  const clip = requireClip(project, target.clipId);
+  return { project: withLane(project, clip.trackId, trackLane(project, clip.trackId).filter((c) => c !== clip)) };
 }
 
 /** Inserts at `time` and moves what follows out of the way. A selected range is replaced. */
-export function paste(source: Project, clipboard: Clipboard, time: number, replace?: TimeRange): EditResult {
-  const { project, track } = ensureAudioTrack(source);
+export function paste(source: Project, clipboard: Clipboard, time: number, replace?: TimeRange, trackId?: string): EditResult {
+  const { project, track } = ensureAudioTrack(source, trackId);
   let lane: Lane = trackLane(project, track.id);
   if (replace) lane = removeSpan(lane, replace.start, replace.end, true);
   const at = micros(replace?.start ?? time);
@@ -229,8 +227,9 @@ export function paste(source: Project, clipboard: Clipboard, time: number, repla
 
 /** Puts a copy right after the original. */
 export function duplicate(project: Project, target: EditTarget): EditResult {
-  const end = 'range' in target ? target.range.end : clipEnd(requireClip(project, target.clipId));
-  return paste(project, copy(project, target), end);
+  if ('range' in target) return paste(project, copy(project, target), target.range.end, undefined, target.trackId);
+  const clip = requireClip(project, target.clipId);
+  return paste(project, copy(project, target), clipEnd(clip), undefined, clip.trackId);
 }
 
 /** Keeps the selected stretch of each clip it touches and removes the rest of those clips. */

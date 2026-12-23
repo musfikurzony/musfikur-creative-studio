@@ -85,6 +85,10 @@ the new state, so it never overwrites work it does not know about.
 and passes the exact fractional position to the resampler. Reversed sound is decoded forwards in one-second pieces and turned
 around.
 
+**Each track is a gain and a pan node.** `core/timeline/mix.ts` works out the volume of every track from mute, solo and the
+slider, so playback and export can share it. Mixing changes glide on the running nodes and never restart playback. Only a change
+to the clips does.
+
 **Sound is streamed, not loaded.** `ClipStream` decodes quarter-second blocks, and `PlaybackEngine` schedules them three seconds
 ahead on exact sample positions. An hour of audio therefore needs no more memory than a minute. Three seconds covers
 background tabs, where timers run only once a second.
