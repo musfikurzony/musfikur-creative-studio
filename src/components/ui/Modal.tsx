@@ -1,5 +1,5 @@
 import { Dialog } from 'radix-ui';
-import type { ReactNode } from 'react';
+import type { ReactNode, RefObject } from 'react';
 import { cx } from './cx';
 
 interface ModalProps {
@@ -11,10 +11,12 @@ interface ModalProps {
   alert?: boolean;
   /** For dialogs that are mostly for reading: larger, and does not jump into the first field. */
   wide?: boolean;
+  /** Focused after closing. Needed when the dialog was opened from a menu, whose items are gone by then. */
+  returnFocus: RefObject<HTMLElement | null>;
   children: ReactNode;
 }
 
-export function Modal({ open, onOpenChange, title, description, alert, wide, children }: ModalProps) {
+export function Modal({ open, onOpenChange, title, description, alert, wide, returnFocus, children }: ModalProps) {
   return (
     <Dialog.Root open={open} onOpenChange={onOpenChange}>
       <Dialog.Portal>
@@ -24,6 +26,10 @@ export function Modal({ open, onOpenChange, title, description, alert, wide, chi
             if (!wide) return;
             event.preventDefault();
             (event.currentTarget as HTMLElement).focus();
+          }}
+          onCloseAutoFocus={(event) => {
+            event.preventDefault();
+            returnFocus.current?.focus();
           }}
           role={alert ? 'alertdialog' : 'dialog'}
           {...(description ? {} : { 'aria-describedby': undefined })}

@@ -1,4 +1,4 @@
-import { useState, type SubmitEvent } from 'react';
+import { useState, type RefObject, type SubmitEvent } from 'react';
 import { buttonClass } from '@/components/ui/buttonStyles';
 import { Field } from '@/components/ui/Field';
 import { Modal } from '@/components/ui/Modal';
@@ -9,7 +9,13 @@ import { useMediaStore } from '@/stores/mediaStore';
 import { mediaFacts } from './formatMedia';
 import { useStoredBlobUrl } from './useStoredBlobUrl';
 
-export function MediaDetailsDialog({ item, onClose }: { item: MediaItem; onClose(): void }) {
+export interface MediaDialogProps {
+  item: MediaItem;
+  onClose(): void;
+  returnFocus: RefObject<HTMLElement | null>;
+}
+
+export function MediaDetailsDialog({ item, onClose, returnFocus }: MediaDialogProps) {
   const [name, setName] = useState(item.name);
   const [error, setError] = useState<string>();
   const changed = name.trim() !== item.name;
@@ -29,7 +35,7 @@ export function MediaDetailsDialog({ item, onClose }: { item: MediaItem; onClose
   }
 
   return (
-    <Modal open wide onOpenChange={(open) => !open && onClose()} title={item.name}>
+    <Modal open wide returnFocus={returnFocus} onOpenChange={(open) => !open && onClose()} title={item.name}>
       <MediaPreview item={item} />
       <dl className="mt-4 grid grid-cols-[auto_1fr] gap-x-6 gap-y-1">
         {mediaFacts(item).map(([label, value]) => (

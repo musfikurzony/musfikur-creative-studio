@@ -29,10 +29,7 @@ const removeFrom = (project: Project, assetId: string): MenuAction => ({
 export function MediaCard({ item, project }: { item: MediaItem; project: Project | undefined }) {
   const [dialog, setDialog] = useState<'details' | 'delete'>();
   const menu = useRef<HTMLButtonElement>(null);
-  const close = () => {
-    setDialog(undefined);
-    requestAnimationFrame(() => menu.current?.focus());
-  };
+  const close = () => setDialog(undefined);
   const inProject = project?.assets.some((asset) => asset.id === item.id);
 
   const actions: MenuAction[] = [{ label: 'Details', icon: Info, onSelect: () => setDialog('details') }];
@@ -63,8 +60,8 @@ export function MediaCard({ item, project }: { item: MediaItem; project: Project
           <TriangleAlert size={14} aria-hidden="true" className="mt-0.5 shrink-0" /> Can’t be fully decoded in this browser
         </p>
       )}
-      {dialog === 'details' && <MediaDetailsDialog item={item} onClose={close} />}
-      {dialog === 'delete' && <DeleteMediaDialog item={item} onClose={close} />}
+      {dialog === 'details' && <MediaDetailsDialog item={item} onClose={close} returnFocus={menu} />}
+      {dialog === 'delete' && <DeleteMediaDialog item={item} onClose={close} returnFocus={menu} />}
     </Card>
   );
 }

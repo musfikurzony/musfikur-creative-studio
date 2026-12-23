@@ -1,12 +1,12 @@
 import { useState } from 'react';
 import { buttonClass } from '@/components/ui/buttonStyles';
 import { Modal } from '@/components/ui/Modal';
-import type { MediaItem } from '@/core/media/schema';
 import { errorMessage } from '@/stores/errorMessage';
 import { useMediaStore } from '@/stores/mediaStore';
 import { useProjectStore } from '@/stores/projectStore';
+import type { MediaDialogProps } from './MediaDetailsDialog';
 
-export function DeleteMediaDialog({ item, onClose }: { item: MediaItem; onClose(): void }) {
+export function DeleteMediaDialog({ item, onClose, returnFocus }: MediaDialogProps) {
   const projects = useProjectStore((state) => state.library.projects).filter((p) => p.assetIds.includes(item.id));
   const [error, setError] = useState<string>();
 
@@ -23,6 +23,7 @@ export function DeleteMediaDialog({ item, onClose }: { item: MediaItem; onClose(
     <Modal
       open
       alert
+      returnFocus={returnFocus}
       onOpenChange={(open) => !open && onClose()}
       title={`Delete “${item.name}”?`}
       description="This removes the app’s copy from this device. The original file on your computer isn’t touched."

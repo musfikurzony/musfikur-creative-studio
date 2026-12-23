@@ -1,5 +1,5 @@
 import { Archive, Copy, PencilLine, Trash2 } from 'lucide-react';
-import { useRef, useState, type SubmitEvent } from 'react';
+import { useRef, useState, type RefObject, type SubmitEvent } from 'react';
 import { ActionMenu } from '@/components/ui/ActionMenu';
 import { buttonClass } from '@/components/ui/buttonStyles';
 import { Field } from '@/components/ui/Field';
@@ -14,11 +14,7 @@ import { saveBackup } from './backupActions';
 export function ProjectMenu({ project }: { project: ProjectSummary }) {
   const [dialog, setDialog] = useState<'rename' | 'delete'>();
   const trigger = useRef<HTMLButtonElement>(null);
-  const close = () => {
-    setDialog(undefined);
-    // Back to the button that opened it, or keyboard users would lose their place.
-    requestAnimationFrame(() => trigger.current?.focus());
-  };
+  const close = () => setDialog(undefined);
 
   async function duplicate() {
     try {
@@ -56,13 +52,19 @@ export function ProjectMenu({ project }: { project: ProjectSummary }) {
           { label: 'Delete', icon: Trash2, danger: true, onSelect: () => setDialog('delete') },
         ]}
       />
-      {dialog === 'rename' && <RenameDialog project={project} onClose={close} />}
-      {dialog === 'delete' && <DeleteDialog project={project} onClose={close} />}
+      {dialog === 'rename' && <RenameDialog project={project} onClose={close} returnFocus={trigger} />}
+      {dialog === 'delete' && <DeleteDialog project={project} onClose={close} returnFocus={trigger} />}
     </>
   );
 }
 
-function RenameDialog({ project, onClose }: { project: ProjectSummary; onClose(): void }) {
+interface DialogProps {
+  project: ProjectSummary;
+  onClose(): void;
+  returnFocus: RefObject<HTMLElement | null>;
+}
+
+function RenameDialog({ project, onClose, returnFocus }: DialogProps) {
   const [name, setName] = useState(project.name);
   const [error, setError] = useState<string>();
 
@@ -81,7 +83,7 @@ function RenameDialog({ project, onClose }: { project: ProjectSummary; onClose()
   }
 
   return (
-    <Modal open onOpenChange={(open) => !open && onClose()} title="Rename project">
+    <Modal open returnFocus={returnFocus} onOpenChange={(open) => !open && onClose()} title="Rename project">
       <form onSubmit={(event) => void submit(event)}>
         <Field label="Name" error={error}>
           {(props) => (
@@ -112,7 +114,7 @@ function RenameDialog({ project, onClose }: { project: ProjectSummary; onClose()
   );
 }
 
-function DeleteDialog({ project, onClose }: { project: ProjectSummary; onClose(): void }) {
+function DeleteDialog({ project, onClose, returnFocus }: DialogProps) {
   const [error, setError] = useState<string>();
 
   async function confirm() {
@@ -129,6 +131,7 @@ function DeleteDialog({ project, onClose }: { project: ProjectSummary; onClose()
     <Modal
       open
       alert
+      returnFocus={returnFocus}
       onOpenChange={(open) => !open && onClose()}
       title={`Delete “${project.name}”?`}
       description="This removes the project from this device. You can’t undo it. Its media stays in the Media Library."
