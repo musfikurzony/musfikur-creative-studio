@@ -46,7 +46,8 @@ test('mute, solo and volume change what is heard while playing', async ({ page }
   times.push(await seconds(page));
   // None of this stopped the sound or made it start again: time only went forwards, and still does.
   await expect(button(page, 'Pause')).toBeVisible();
-  expect(times.every((time, index) => time > (times[index - 1] ?? 0))).toBe(true);
+  // The first may be 0: the clock allows for the delay of the speakers, and the test listens before that.
+  expect(times.every((time, index) => index === 0 || time > times[index - 1]!)).toBe(true);
   await expect.poll(() => seconds(page)).toBeGreaterThan(times.at(-1)!);
 
   await page.reload();
