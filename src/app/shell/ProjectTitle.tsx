@@ -2,7 +2,8 @@ import { Check, CircleAlert, LoaderCircle } from 'lucide-react';
 import { useRef, useState } from 'react';
 import { MAX_NAME_LENGTH, type Project } from '@/core/project/schema';
 import { notify } from '@/stores/notificationStore';
-import { errorMessage, useProjectStore } from '@/stores/projectStore';
+import { errorMessage } from '@/stores/errorMessage';
+import { useProjectStore } from '@/stores/projectStore';
 
 /** The project name, editable in place. Enter or clicking away saves, Escape cancels. */
 export function ProjectTitle({ project }: { project: Project }) {

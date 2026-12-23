@@ -3,6 +3,7 @@ import { Link, useParams } from 'react-router';
 import { NotFound } from '@/app/ErrorScreens';
 import { buttonClass } from '@/components/ui/buttonStyles';
 import { StateMessage } from '@/components/ui/StateMessage';
+import { MediaLibraryPage } from '@/features/media/MediaLibraryPage';
 import { useProjectStore } from '@/stores/projectStore';
 import { useUiStore } from '@/stores/uiStore';
 import { EditorLayout } from './EditorLayout';
@@ -49,7 +50,9 @@ export function WorkspacePage() {
   return (
     <>
       <title>{`${project ? `${project.name} · ` : ''}${workspace.name} · Musfikur Creative Studio`}</title>
-      {workspace.layout === 'editor' ? (
+      {workspace.id === 'media' ? (
+        <MediaLibraryPage project={project} />
+      ) : workspace.layout === 'editor' ? (
         <EditorLayout workspace={workspace} project={project} />
       ) : (
         <PlannedPage workspace={workspace} />

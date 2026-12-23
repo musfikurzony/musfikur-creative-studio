@@ -3,7 +3,8 @@
 Create. Edit. Visualize.
 
 A browser-based audio and video editor, built one tested milestone at a time.
-**Current release: Phase 1, the foundation.** You can create and organize projects. Editing tools are not built yet.
+**Current release: Phase 2, the media library.** You can create projects and import audio, video and images. Editing tools are
+not built yet.
 See [FEATURES.md](FEATURES.md) for what works today and [ROADMAP.md](ROADMAP.md) for what comes next.
 
 ## Run it on your Windows computer
@@ -86,8 +87,11 @@ GitHub runs all the checks on every push (`.github/workflows/ci.yml`). Pushing d
 
 ## Where your projects are kept
 
-In this browser, on this device (IndexedDB). Nothing is uploaded. Clearing the browser's site data deletes them, and
-they do not appear in other browsers. Project files and backups are planned; see the roadmap.
+In this browser, on this device (IndexedDB). Nothing is uploaded. Importing makes a copy, so your original files are never
+changed. Clearing the browser's site data deletes your projects and media, and they do not appear in other browsers.
+
+**Make backups.** On the Projects page, open a project's three-dot menu and choose *Save backup*. You get one `.mcsproj` file
+with the project and its media. *Open backup* restores it here or on another computer.
 
 ## More documentation
 

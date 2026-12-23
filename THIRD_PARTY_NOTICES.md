@@ -15,3 +15,4 @@ Packages that ship inside the built app. Each package's full license text is in 
 | react-resizable-panels | MIT |
 | @fontsource-variable/archivo | OFL-1.1 |
 | tailwindcss | MIT |
+| mediabunny (unmodified, source: https://github.com/Vanilagy/mediabunny) | MPL-2.0 |

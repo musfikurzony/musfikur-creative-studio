@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { defaultSettings } from '@/core/project/presets';
+import { createDatabase } from '@/services/storage/database';
 import { createIndexedDbProjectRepository } from '@/services/storage/indexedDbProjectRepository';
 import type { ProjectRepository } from '@/services/storage/projectRepository';
 import { createProjectStore } from './projectStore';
@@ -9,7 +10,7 @@ let store: ReturnType<typeof createProjectStore>;
 let counter = 0;
 
 beforeEach(() => {
-  repository = createIndexedDbProjectRepository(`store-${counter++}`);
+  repository = createIndexedDbProjectRepository(createDatabase(`store-${counter++}`));
   store = createProjectStore(repository);
 });
 

@@ -1,10 +1,13 @@
-import { Plus, Search } from 'lucide-react';
-import { useState } from 'react';
-import { Link } from 'react-router';
+import { ArchiveRestore, Plus, Search } from 'lucide-react';
+import { useRef, useState } from 'react';
+import { Link, useNavigate } from 'react-router';
 import { buttonClass } from '@/components/ui/buttonStyles';
 import { StateMessage } from '@/components/ui/StateMessage';
 import type { ProjectSummary } from '@/core/project/schema';
+import { errorMessage } from '@/stores/errorMessage';
+import { notify } from '@/stores/notificationStore';
 import { useProjectStore } from '@/stores/projectStore';
+import { openBackup } from './backupActions';
 import { describeSettings, timeAgo } from './format';
 import { FrameOutline } from './FrameOutline';
 import { ProjectMenu } from './ProjectMenu';
@@ -33,6 +36,7 @@ export function ProjectLibraryPage() {
       <title>Projects · Musfikur Creative Studio</title>
       <div className="flex flex-wrap items-center gap-3">
         <h1 className="font-wide mr-auto text-2xl">Projects</h1>
+        <OpenBackupButton />
         <Link to="/projects/new" className={buttonClass('primary')}>
           <Plus size={16} aria-hidden="true" /> New project
         </Link>
@@ -87,6 +91,44 @@ export function ProjectLibraryPage() {
         <LibraryMessage query={query} onClear={() => setQuery('')} />
       )}
     </div>
+  );
+}
+
+function OpenBackupButton() {
+  const navigate = useNavigate();
+  const picker = useRef<HTMLInputElement>(null);
+  const [opening, setOpening] = useState(false);
+
+  async function open(file: File) {
+    setOpening(true);
+    try {
+      const project = await openBackup(file);
+      await navigate(`/projects/${project.id}`);
+    } catch (error) {
+      notify({ tone: 'error', title: 'The backup wasn’t opened', detail: errorMessage(error) });
+    } finally {
+      setOpening(false);
+    }
+  }
+
+  return (
+    <>
+      <button type="button" className={buttonClass()} disabled={opening} onClick={() => picker.current?.click()}>
+        <ArchiveRestore size={16} aria-hidden="true" /> {opening ? 'Opening…' : 'Open backup'}
+      </button>
+      {/* No accept filter: phones often refuse to show files with an extension they don’t know. */}
+      <input
+        ref={picker}
+        type="file"
+        hidden
+        data-testid="backup-picker"
+        onChange={(event) => {
+          const file = event.target.files?.[0];
+          event.target.value = '';
+          if (file) void open(file);
+        }}
+      />
+    </>
   );
 }
 

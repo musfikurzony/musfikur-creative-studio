@@ -19,6 +19,7 @@ export interface Workspace {
   summary: string;
   /** "editor" has the panel layout with preview and timeline. "page" is a single scrolling page. */
   layout: 'editor' | 'page';
+  /** What is still to come. Empty once the workspace is finished. */
   planned: PlannedGroup[];
 }
 
@@ -141,10 +142,7 @@ export const WORKSPACES: readonly Workspace[] = [
     accent: NEUTRAL,
     summary: 'Your audio, video and images, stored on this device.',
     layout: 'page',
-    planned: [
-      { title: 'Import', phase: 2, items: ['Audio: MP3, WAV, FLAC', 'Video: MP4, WebM, MOV where supported', 'Images and GIF', 'Drag and drop'] },
-      { title: 'Organize', phase: 2, items: ['Thumbnails', 'Search and filter', 'File details', 'Storage use'] },
-    ],
+    planned: [],
   },
   {
     id: 'export',
@@ -166,9 +164,11 @@ export const findWorkspace = (id: string | undefined): Workspace | undefined => 
 export const workspacePath = (workspace: WorkspaceId, projectId?: string): string =>
   projectId ? `/projects/${projectId}/${workspace}` : `/workspaces/${workspace}`;
 
-export const phaseRange = ({ planned }: Workspace): string => {
+/** "Ready to use", or when the rest is planned. */
+export const availability = ({ planned }: Workspace): string => {
+  if (planned.length === 0) return 'Ready to use';
   const phases = [...new Set(planned.map((group) => group.phase))];
-  if (phases.length === 1) return `Phase ${phases[0]}`;
+  if (phases.length === 1) return `Planned for Phase ${phases[0]}`;
   const [first, last] = [Math.min(...phases), Math.max(...phases)];
-  return `Phases ${first}${last - first === phases.length - 1 && phases.length > 2 ? '–' : ' and '}${last}`;
+  return `Planned for Phases ${first}${last - first === phases.length - 1 && phases.length > 2 ? '–' : ' and '}${last}`;
 };

@@ -7,7 +7,7 @@ import { CANVAS_PRESETS } from '@/core/project/presets';
 import { describeSettings, timeAgo } from '@/features/projects/format';
 import { FrameOutline } from '@/features/projects/FrameOutline';
 import { ProjectMenu } from '@/features/projects/ProjectMenu';
-import { phaseRange, WORKSPACES, workspacePath } from '@/features/workspaces/registry';
+import { availability, WORKSPACES, workspacePath } from '@/features/workspaces/registry';
 import { useProjectStore } from '@/stores/projectStore';
 
 const RECENT_COUNT = 5;
@@ -18,8 +18,8 @@ export function DashboardPage() {
       <title>Musfikur Creative Studio</title>
       <h1 className="font-wide text-[clamp(1.75rem,4vw,2.5rem)] leading-tight">Create. Edit. Visualize.</h1>
       <p className="mt-2 max-w-[62ch] text-muted">
-        This first release lets you create and organize projects. Editing tools arrive in later releases, and each workspace
-        shows what’s planned.
+        Create projects and collect your audio, video and images. Editing tools arrive in later releases, and each workspace shows
+        what’s planned.
       </p>
       <div className="mt-8 grid gap-10 lg:grid-cols-[minmax(0,1fr)_300px] lg:gap-12">
         <div className="grid min-w-0 content-start gap-10">
@@ -140,7 +140,7 @@ function WorkspaceList() {
                 <span>
                   <span className="font-medium">{name}</span>
                   <span className="block text-[13px] text-muted">{summary}</span>
-                  <span className="block text-[13px] text-muted">Planned for {phaseRange(workspace)}</span>
+                  <span className="block text-[13px] text-muted">{availability(workspace)}</span>
                 </span>
               </Link>
             </li>

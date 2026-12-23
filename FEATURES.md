@@ -17,6 +17,21 @@ Status: **Done** means built and tested. **Planned** means not built.
 | Editor panels | Resize, collapse and remember sizes on large screens. Stacked on small screens |
 | Error handling | Crashed screens, blocked storage, damaged projects, unknown pages |
 
+## Done (Phase 2)
+
+| Feature | Notes |
+|---|---|
+| Import | MP3, WAV, FLAC, Ogg, AAC/M4A, MP4, MOV, WebM, MKV, PNG, JPEG, WebP, GIF, AVIF. File picker or drag and drop |
+| Content checks | Files are recognized by content, not name. Limit of 4 GB each. Free space is checked first |
+| Background reading | In a Web Worker, one file at a time, with progress and cancel |
+| Thumbnails | Videos and images |
+| Details and preview | Length, dimensions, frame rate, codecs, and playback with the browser's own player |
+| Search, filter, sort, rename, delete | Deleting warns when projects use the file |
+| Duplicate detection | The same file is stored once |
+| Project media | Each project has its own set, taken from the shared library. Missing files are shown |
+| Storage use | Library size and free space |
+| Project backup | Save and open a `.mcsproj` file with the project and its media |
+
 ## Pending (part of the interface, not built yet)
 
 | Feature | Phase |
@@ -24,13 +39,13 @@ Status: **Done** means built and tested. **Planned** means not built.
 | Undo and redo | 4 |
 | Keyboard shortcuts for editing | 4 |
 | Beginner onboarding tour | 4 |
-| Project file import and export (backup) | Proposed for 2 |
+| Replace a missing file with a new copy | 4 |
+| HEIC photos, album art from audio files | Not scheduled |
 
 ## Planned
 
 | Area | Phase |
 |---|---|
-| Media library and import | 2 |
 | Audio playback and waveforms | 3 |
 | Audio editing | 4 |
 | Multitrack audio | 5 |

@@ -126,12 +126,15 @@ export type Project = z.infer<typeof projectSchema>;
 export type ProjectSettings = z.infer<typeof projectSettingsSchema>;
 
 /** The part of a project that lists need. Keeps clip data out of the library screen. */
-export type ProjectSummary = Pick<Project, 'id' | 'name' | 'createdAt' | 'updatedAt' | 'settings'>;
+export type ProjectSummary = Pick<Project, 'id' | 'name' | 'createdAt' | 'updatedAt' | 'settings'> & {
+  assetIds: string[];
+};
 
-export const toSummary = ({ id, name, createdAt, updatedAt, settings }: Project): ProjectSummary => ({
+export const toSummary = ({ id, name, createdAt, updatedAt, settings, assets }: Project): ProjectSummary => ({
   id,
   name,
   createdAt,
   updatedAt,
   settings,
+  assetIds: assets.map((asset) => asset.id),
 });

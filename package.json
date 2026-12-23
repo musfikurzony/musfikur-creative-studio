@@ -1,7 +1,7 @@
 {
   "name": "musfikur-creative-studio",
   "private": true,
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Browser-based audio and video editing platform. Create. Edit. Visualize.",
   "type": "module",
   "engines": {
@@ -23,6 +23,7 @@
     "@fontsource-variable/archivo": "^5.3.1",
     "idb": "^8.0.4",
     "lucide-react": "^1.95.0",
+    "mediabunny": "^1.66.8",
     "radix-ui": "^1.9.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",

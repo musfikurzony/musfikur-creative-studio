@@ -7,7 +7,8 @@ import { uniqueName } from '@/core/project/createProject';
 import { CANVAS_PRESETS, defaultSettings } from '@/core/project/presets';
 import { MAX_NAME_LENGTH, projectNameSchema } from '@/core/project/schema';
 import { WORKSPACES, workspacePath, type WorkspaceId } from '@/features/workspaces/registry';
-import { errorMessage, useProjectStore } from '@/stores/projectStore';
+import { errorMessage } from '@/stores/errorMessage';
+import { useProjectStore } from '@/stores/projectStore';
 import { FrameOutline } from './FrameOutline';
 import { ProjectSettingsFields } from './ProjectSettingsFields';
 

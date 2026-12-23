@@ -1,64 +1,15 @@
-import { openDB, type DBSchema, type IDBPDatabase } from 'idb';
 import { parseProject, UnreadableProjectError } from '@/core/project/migrations';
 import { projectSchema, toSummary, type Project } from '@/core/project/schema';
-import { StorageError, type ProjectList, type ProjectRepository } from './projectRepository';
-
-/** Raise when adding object stores. This is separate from the project's own schemaVersion. */
-const DB_VERSION = 1;
-
-interface StudioDb extends DBSchema {
-  // Stored values are unknown on purpose: they may come from an older version of the app.
-  projects: { key: string; value: unknown };
-}
-
-function toStorageError(error: unknown): Error {
-  if (error instanceof StorageError || error instanceof UnreadableProjectError) return error;
-  const name = error instanceof Error ? error.name : '';
-  if (name === 'QuotaExceededError') {
-    return new StorageError('This browser is out of storage space. Free up some space and try again.', { cause: error });
-  }
-  return new StorageError(
-    'This browser isn’t letting the app store data. Private windows and strict privacy settings can cause this.',
-    { cause: error },
-  );
-}
+import type { StudioDatabase } from './database';
+import { StorageError } from './errors';
+import type { ProjectList, ProjectRepository } from './projectRepository';
 
 const textField = (record: unknown, key: string): string => {
   const value = (record as Record<string, unknown> | null)?.[key];
   return typeof value === 'string' ? value : '';
 };
 
-export function createIndexedDbProjectRepository(dbName = 'musfikur-creative-studio'): ProjectRepository {
-  let connection: Promise<IDBPDatabase<StudioDb>> | undefined;
-
-  function connect(): Promise<IDBPDatabase<StudioDb>> {
-    connection ??= openDB<StudioDb>(dbName, DB_VERSION, {
-      upgrade(db) {
-        db.createObjectStore('projects', { keyPath: 'id' });
-      },
-      // Another tab wants to upgrade: step aside and reconnect on next use.
-      blocking(_current, _blocked, event) {
-        (event.target as IDBDatabase).close();
-        connection = undefined;
-      },
-      terminated() {
-        connection = undefined;
-      },
-    }).catch((error: unknown) => {
-      connection = undefined;
-      throw error;
-    });
-    return connection;
-  }
-
-  async function run<T>(action: (db: IDBPDatabase<StudioDb>) => Promise<T>): Promise<T> {
-    try {
-      return await action(await connect());
-    } catch (error) {
-      throw toStorageError(error);
-    }
-  }
-
+export function createIndexedDbProjectRepository({ run }: StudioDatabase): ProjectRepository {
   return {
     list: () =>
       run(async (db) => {

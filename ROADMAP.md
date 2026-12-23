@@ -5,7 +5,7 @@ Each phase is a tested release. The next one starts only after the current one p
 | Phase | Goal | It is finished when |
 |---|---|---|
 | **1. Foundation** | App, projects, workspaces | **Done** |
-| 2. Media library | Import files into this device | A real MP3, MP4 and PNG import, survive a reload, and can be removed |
+| **2. Media library** | Import files into this device, project backups | **Done** |
 | 3. Audio playback | Hear and see sound | An audio clip plays in sync with its waveform and playhead |
 | 4. Audio editing | Cut, trim, fade, undo | Every edit can be undone, and the original file is unchanged |
 | 5. Multitrack audio | Mix several tracks | Mute, solo, volume and pan are audible and saved |

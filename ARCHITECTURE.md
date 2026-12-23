@@ -7,11 +7,14 @@ src/
   core/          Project format, time, browser feature checks. Plain TypeScript.
     time/          Integer microseconds and frame conversion
     project/       Schema, migrations, presets, create and duplicate
+    media/         File recognition and media details
     capabilities/  Browser feature detection
   services/      Talks to the outside world
-    storage/       ProjectRepository interface and its IndexedDB version
+    storage/       The database, and one repository each for projects and media
+    media/         Web Worker that reads imported files
+    backup/        The .mcsproj backup format
   stores/        Zustand. Connects services to the screen
-  features/      Screens: dashboard, projects, workspaces
+  features/      Screens: dashboard, projects, media, workspaces
   components/ui/ Shared buttons, fields, dialogs
   app/           Router, page frame, error screens
 tests/e2e/       Browser tests
@@ -37,10 +40,28 @@ and never deleted.
 **Tracks, clips, effects and the rest are defined but unused.** They exist so the format is complete. Expect to refine
 them through migrations when Phases 3 to 10 use them.
 
-**Edits never touch media.** Projects refer to media by asset ID. Media files will live in their own store (Phase 2).
+**Edits never touch media.** Projects refer to media by asset ID. Media files live in their own store.
 
 **Updates are one database transaction.** `ProjectRepository.update` reads, changes and writes together, so two tabs
 cannot erase each other's changes. A tab does not yet refresh itself when another tab saves.
+
+**One media library, shared by all projects.** A file used in three projects is stored once. Each project keeps a short
+description of its files, so it can say what is missing.
+
+**Three stores per media file.** Details, original file and thumbnail are separate, so listing the library never loads
+media. They are written in one transaction, so a failed import leaves nothing behind.
+
+**Files are untrusted.** The first bytes decide what a file is. SVG is refused because it can contain scripts. HLS playlists
+are refused because they can point to other sites. The type the browser claims is replaced with the detected one.
+
+**One worker per imported file, one at a time.** Memory use stays flat, and cancelling stops the worker at once.
+
+**Fingerprints are partial.** Duplicate detection hashes the size plus the first, middle and last megabyte. Hashing all of a
+large video would take too long. Two different files matching by accident is not a practical concern.
+
+**Backups use a simple container, not ZIP.** A JSON description followed by the files. It can be written and read without
+loading media into memory, and has no 4 GB limit. The layout is described in `services/backup/projectBackup.ts`. Opening
+one always creates a new project and never replaces anything.
 
 **The address decides which project is open.** `/projects/:id/:workspace`. Refresh, back and separate tabs all work.
 
@@ -54,7 +75,7 @@ such as dragging will be grouped before saving.
 | Specification | Now | Reason |
 |---|---|---|
 | Undo and redo in the top bar | Not shown | Nothing to undo until Phase 4. No dead buttons |
-| Mediabunny, FFmpeg.wasm, WebCodecs | Not installed | Added in the phase that first uses them |
+| FFmpeg.wasm | Not installed | Added in the phase that first uses them |
 | Workers, D1, R2 | Not set up | Optional cloud sync comes after local editing works |
 | TypeScript, latest | 6.0 | typescript-eslint does not support 7 yet |
 

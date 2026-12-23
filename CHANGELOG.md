@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.2.0 (2026-12-23), Phase 2: media library
+
+- Import audio, video and images, with content checks, progress and cancel
+- Thumbnails, details, preview, search, filters, rename and delete
+- Media added to a project while it is open, with missing files shown
+- Project backups: save and open `.mcsproj` files
+- Database version 2. Projects from 0.1.0 are kept
+- Added Mediabunny for reading media files
+
 ## 0.1.0 (2026-12-23), Phase 1: foundation
 
 - Dashboard, project creation screen and project library

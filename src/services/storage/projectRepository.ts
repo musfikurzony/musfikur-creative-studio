@@ -22,10 +22,3 @@ export interface ProjectRepository {
   update(id: string, change: (project: Project) => Project): Promise<Project>;
   remove(id: string): Promise<void>;
 }
-
-export class StorageError extends Error {
-  constructor(message: string, options?: ErrorOptions) {
-    super(message, options);
-    this.name = 'StorageError';
-  }
-}

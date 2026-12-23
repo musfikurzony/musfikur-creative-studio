@@ -1,17 +1,16 @@
-import { Copy, EllipsisVertical, PencilLine, Trash2 } from 'lucide-react';
-import { DropdownMenu } from 'radix-ui';
+import { Archive, Copy, PencilLine, Trash2 } from 'lucide-react';
 import { useRef, useState, type SubmitEvent } from 'react';
+import { ActionMenu } from '@/components/ui/ActionMenu';
 import { buttonClass } from '@/components/ui/buttonStyles';
 import { Field } from '@/components/ui/Field';
 import { Modal } from '@/components/ui/Modal';
 import { MAX_NAME_LENGTH, projectNameSchema, type ProjectSummary } from '@/core/project/schema';
 import { notify } from '@/stores/notificationStore';
-import { errorMessage, useProjectStore } from '@/stores/projectStore';
+import { errorMessage } from '@/stores/errorMessage';
+import { useProjectStore } from '@/stores/projectStore';
+import { saveBackup } from './backupActions';
 
-const itemClass =
-  'flex h-9 cursor-pointer items-center gap-2.5 rounded-sm px-2.5 outline-none data-highlighted:bg-line pointer-coarse:h-11';
-
-/** Rename, duplicate and delete. Used wherever a project is listed. */
+/** Rename, duplicate, back up and delete. Used wherever a project is listed. */
 export function ProjectMenu({ project }: { project: ProjectSummary }) {
   const [dialog, setDialog] = useState<'rename' | 'delete'>();
   const trigger = useRef<HTMLButtonElement>(null);
@@ -30,30 +29,33 @@ export function ProjectMenu({ project }: { project: ProjectSummary }) {
     }
   }
 
+  async function backUp() {
+    try {
+      const { missing } = await saveBackup(project.id);
+      if (missing) {
+        notify({
+          tone: 'error',
+          title: 'Backup saved without some media',
+          detail: `${missing === 1 ? 'One file is' : `${missing} files are`} missing from this device.`,
+        });
+      }
+    } catch (error) {
+      notify({ tone: 'error', title: 'The backup wasn’t saved', detail: errorMessage(error) });
+    }
+  }
+
   return (
     <>
-      <DropdownMenu.Root>
-        <DropdownMenu.Trigger ref={trigger} aria-label={`Actions for ${project.name}`} className={buttonClass('ghost', 'icon')}>
-          <EllipsisVertical size={17} aria-hidden="true" />
-        </DropdownMenu.Trigger>
-        <DropdownMenu.Portal>
-          <DropdownMenu.Content
-            align="end"
-            sideOffset={4}
-            className="z-40 min-w-40 rounded-md border border-line-strong/60 bg-raised p-1 shadow-xl"
-          >
-            <DropdownMenu.Item className={itemClass} onSelect={() => setDialog('rename')}>
-              <PencilLine size={15} aria-hidden="true" /> Rename
-            </DropdownMenu.Item>
-            <DropdownMenu.Item className={itemClass} onSelect={() => void duplicate()}>
-              <Copy size={15} aria-hidden="true" /> Duplicate
-            </DropdownMenu.Item>
-            <DropdownMenu.Item className={`${itemClass} text-danger`} onSelect={() => setDialog('delete')}>
-              <Trash2 size={15} aria-hidden="true" /> Delete
-            </DropdownMenu.Item>
-          </DropdownMenu.Content>
-        </DropdownMenu.Portal>
-      </DropdownMenu.Root>
+      <ActionMenu
+        ref={trigger}
+        label={`Actions for ${project.name}`}
+        actions={[
+          { label: 'Rename', icon: PencilLine, onSelect: () => setDialog('rename') },
+          { label: 'Duplicate', icon: Copy, onSelect: () => void duplicate() },
+          { label: 'Save backup', icon: Archive, onSelect: () => void backUp() },
+          { label: 'Delete', icon: Trash2, danger: true, onSelect: () => setDialog('delete') },
+        ]}
+      />
       {dialog === 'rename' && <RenameDialog project={project} onClose={close} />}
       {dialog === 'delete' && <DeleteDialog project={project} onClose={close} />}
     </>
@@ -129,7 +131,7 @@ function DeleteDialog({ project, onClose }: { project: ProjectSummary; onClose()
       alert
       onOpenChange={(open) => !open && onClose()}
       title={`Delete “${project.name}”?`}
-      description="This removes the project from this device. You can’t undo it."
+      description="This removes the project from this device. You can’t undo it. Its media stays in the Media Library."
     >
       {error && (
         <p role="alert" className="mb-4 text-danger">

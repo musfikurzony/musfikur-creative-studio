@@ -1,4 +1,6 @@
 import { create } from 'zustand';
+import type { MediaItem } from '@/core/media/schema';
+import { addAssets, removeAsset } from '@/core/project/assets';
 import { createProject, duplicateProject, uniqueName } from '@/core/project/createProject';
 import {
   projectNameSchema,
@@ -7,11 +9,9 @@ import {
   type ProjectSettings,
   type ProjectSummary,
 } from '@/core/project/schema';
-import { createIndexedDbProjectRepository } from '@/services/storage/indexedDbProjectRepository';
+import { projectRepository } from '@/services/storage';
 import type { ProjectRepository, UnreadableProject } from '@/services/storage/projectRepository';
-
-export const errorMessage = (error: unknown): string =>
-  error instanceof Error ? error.message : 'Something went wrong.';
+import { errorMessage } from './errorMessage';
 
 export interface ProjectState {
   library: {
@@ -34,7 +34,11 @@ export interface ProjectState {
   createProject(name: string, settings: ProjectSettings): Promise<Project>;
   renameProject(id: string, name: string): Promise<void>;
   updateSettings(id: string, settings: ProjectSettings): Promise<void>;
+  addMedia(id: string, items: readonly MediaItem[]): Promise<void>;
+  removeMedia(id: string, assetId: string): Promise<void>;
   duplicateProject(id: string): Promise<Project>;
+  /** Adds a project from a backup as a new project. Never replaces an existing one. */
+  restoreProject(project: Project): Promise<Project>;
   deleteProject(id: string): Promise<void>;
 }
 
@@ -117,6 +121,18 @@ export function createProjectStore(repository: ProjectRepository) {
 
       updateSettings: (id, settings) => change(id, (project) => ({ ...project, settings })),
 
+      addMedia: (id, items) => change(id, (project) => addAssets(project, items)),
+
+      removeMedia: (id, assetId) => change(id, (project) => removeAsset(project, assetId)),
+
+      async restoreProject(source) {
+        const names = get().library.projects.map((p) => p.name);
+        const project = duplicateProject(source, uniqueName(source.name, names));
+        await write(() => repository.add(project));
+        putInLibrary(project);
+        return project;
+      },
+
       async duplicateProject(id) {
         const copy = await write(async () => {
           const source = await repository.get(id);
@@ -141,4 +157,4 @@ export function createProjectStore(repository: ProjectRepository) {
   });
 }
 
-export const useProjectStore = createProjectStore(createIndexedDbProjectRepository());
+export const useProjectStore = createProjectStore(projectRepository);

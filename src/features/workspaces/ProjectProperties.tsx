@@ -3,7 +3,8 @@ import { buttonClass } from '@/components/ui/buttonStyles';
 import type { Project, ProjectSettings } from '@/core/project/schema';
 import { ProjectSettingsFields } from '@/features/projects/ProjectSettingsFields';
 import { notify } from '@/stores/notificationStore';
-import { errorMessage, useProjectStore } from '@/stores/projectStore';
+import { errorMessage } from '@/stores/errorMessage';
+import { useProjectStore } from '@/stores/projectStore';
 
 export function ProjectProperties({ project }: { project: Project | undefined }) {
   if (!project) {

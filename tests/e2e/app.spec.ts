@@ -1,18 +1,5 @@
-import { expect, test as base, type Page } from '@playwright/test';
-
-// Every test fails if the page logs an error, so "no console errors" is checked everywhere.
-const test = base.extend<{ consoleErrors: string[] }>({
-  consoleErrors: [
-    async ({ page }, use) => {
-      const errors: string[] = [];
-      page.on('console', (message) => message.type() === 'error' && errors.push(message.text()));
-      page.on('pageerror', (error) => errors.push(error.message));
-      await use(errors);
-      expect(errors).toEqual([]);
-    },
-    { auto: true },
-  ],
-});
+import { createProject, noSidewaysScroll, test } from './test';
+import { expect } from '@playwright/test';
 
 const WORKSPACES = [
   ['Audio Studio', 'audio'],
@@ -22,18 +9,6 @@ const WORKSPACES = [
   ['Media Library', 'media'],
   ['Export Center', 'export'],
 ] as const;
-
-async function createProject(page: Page, name: string, format = 'landscape') {
-  await page.goto(`/projects/new?format=${format}`);
-  await page.getByLabel('Name').fill(name);
-  await page.getByRole('button', { name: 'Create project' }).click();
-  await expect(page.getByLabel('Project name')).toHaveValue(name);
-}
-
-const noSidewaysScroll = (page: Page) =>
-  expect
-    .poll(() => page.evaluate(() => document.querySelector('#main')!.scrollWidth - document.querySelector('#main')!.clientWidth))
-    .toBeLessThanOrEqual(0);
 
 test('dashboard loads and all six workspaces open', async ({ page }) => {
   await page.goto('/');
