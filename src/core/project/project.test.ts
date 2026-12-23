@@ -1,6 +1,7 @@
 import { DEFAULT_AUDIO_EXPORT } from '@/core/audio/exportFormats';
 import { describe, expect, it } from 'vitest';
 import { createProject, duplicateProject, uniqueName } from './createProject';
+import { PLAIN_PICTURE } from '../timeline/placement';
 import { parseProject, runMigrations, UnreadableProjectError } from './migrations';
 import { defaultSettings } from './presets';
 import { MAX_NAME_LENGTH, projectSettingsSchema } from './schema';
@@ -69,7 +70,7 @@ describe('migrations', () => {
   it('opens version 1 projects, whose clips had no fades', () => {
     const clip = { id: 'c', trackId: 't', assetId: 'a', start: 5, duration: 10, sourceStart: 0 };
     const opened = parseProject({ ...project(), schemaVersion: 1, clips: [clip] });
-    expect(opened.clips).toEqual([{ ...clip, fadeIn: 0, fadeOut: 0, reversed: false, gain: 0, speed: 1, keepPitch: true, pitch: 0, still: false, muted: false }]);
+    expect(opened.clips).toEqual([{ ...clip, fadeIn: 0, fadeOut: 0, reversed: false, gain: 0, speed: 1, keepPitch: true, pitch: 0, still: false, muted: false, picture: PLAIN_PICTURE }]);
   });
 
   it('opens version 2 projects, whose tracks had no volume', () => {

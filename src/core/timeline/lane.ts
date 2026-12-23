@@ -141,6 +141,7 @@ const PLAY_KEYS = ['gain', 'speed', 'keepPitch', 'pitch', 'still', 'muted'] as c
 export function continues(first: Clip, second: Clip): boolean {
   if (first.assetId !== second.assetId || first.reversed !== second.reversed || clipEnd(first) !== second.start) return false;
   if (PLAY_KEYS.some((key) => first[key] !== second[key])) return false;
+  if (JSON.stringify(first.picture) !== JSON.stringify(second.picture)) return false;
   const [earlier, later] = first.reversed ? [second, first] : [first, second];
   // At other speeds than 1, cuts are rounded to whole microseconds.
   return Math.abs(earlier.sourceStart + sourceLength(earlier) - later.sourceStart) <= (first.speed === 1 ? 0 : 3);

@@ -6,7 +6,7 @@ import type { Micros } from '../time/micros';
 z.config({ jitless: true });
 
 /**
- * The shared project format, version 6. This file is the single source of truth:
+ * The shared project format, version 7. This file is the single source of truth:
  * TypeScript types are derived from it and stored data is checked against it.
  *
  * Changing the shape of a saved project means raising CURRENT_SCHEMA_VERSION and
@@ -14,7 +14,7 @@ z.config({ jitless: true });
  *
  * Projects only reference media. The files themselves are stored separately and never modified.
  */
-export const CURRENT_SCHEMA_VERSION = 6;
+export const CURRENT_SCHEMA_VERSION = 7;
 
 export const MIN_CANVAS = 16;
 export const MAX_CANVAS = 7680;
@@ -62,6 +62,28 @@ const trackSchema = z.object({
   pan: z.number().min(-1).max(1),
 });
 
+const cropped = z.number().min(0).max(1);
+
+/** How a picture is placed on the canvas. Audio clips have it too, unused, so that every clip has the same shape. */
+const placementSchema = z.object({
+  /** Whether the picture fits inside the canvas or fills it completely. */
+  fit: z.enum(['contain', 'cover']),
+  /** How much is cut off each side, as a part of the picture's size. */
+  crop: z.object({ left: cropped, top: cropped, right: cropped, bottom: cropped }),
+  /** Distance of the middle from the middle of the canvas, as a part of the canvas size. */
+  x: z.number().min(-5).max(5),
+  y: z.number().min(-5).max(5),
+  /** On top of `fit`. */
+  scale: z.number().min(0.05).max(10),
+  /** Quarter turns clockwise. The picture is fitted after these. */
+  turns: z.int().min(0).max(3),
+  /** Further turning, in degrees clockwise. */
+  angle: z.number().min(-180).max(180),
+  flipX: z.boolean(),
+  flipY: z.boolean(),
+  opacity: z.number().min(0).max(1),
+});
+
 const clipSchema = z.object({
   id,
   trackId: id,
@@ -87,6 +109,7 @@ const clipSchema = z.object({
   keepPitch: z.boolean(),
   /** In semitones, on top of what the speed does. */
   pitch: z.number().min(-24).max(24),
+  picture: placementSchema,
 });
 
 const paramValue = z.union([z.number(), z.string(), z.boolean()]);

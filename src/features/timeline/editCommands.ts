@@ -7,6 +7,7 @@ import {
   Crop,
   Rewind,
   Scissors,
+  Snowflake,
   SquareSplitHorizontal,
   Trash2,
   TrendingDown,
@@ -17,6 +18,7 @@ import {
 import type { Project } from '@/core/project/schema';
 import * as edit from '@/core/timeline/edit';
 import type { EditResult, EditTarget } from '@/core/timeline/edit';
+import type { Clip } from '@/core/timeline/timeline';
 import { findTrack } from '@/core/timeline/tracks';
 import type { Micros } from '@/core/time/micros';
 import { errorMessage } from '@/stores/errorMessage';
@@ -28,7 +30,7 @@ import { audibleClipsOf } from './audible';
 
 export type CommandId =
   | 'split' | 'cut' | 'copy' | 'paste' | 'duplicate' | 'delete'
-  | 'join' | 'trim' | 'reverse' | 'silence' | 'fade-in' | 'fade-out' | 'crossfade';
+  | 'join' | 'freeze' | 'trim' | 'reverse' | 'silence' | 'fade-in' | 'fade-out' | 'crossfade';
 
 export interface EditCommand {
   id: CommandId;
@@ -46,6 +48,7 @@ export const EDIT_COMMANDS: Record<CommandId, EditCommand> = {
   duplicate: { id: 'duplicate', label: 'Duplicate', hint: 'Put a copy right after it', shortcut: 'Ctrl+D', icon: CopyPlus },
   delete: { id: 'delete', label: 'Delete', hint: 'Delete and close the gap', shortcut: 'Delete', icon: Trash2 },
   join: { id: 'join', label: 'Join', hint: 'Join pieces that were split', icon: Combine },
+  freeze: { id: 'freeze', label: 'Freeze', hint: 'Hold the picture under the playhead for a while', icon: Snowflake },
   trim: { id: 'trim', label: 'Keep selection', hint: 'Remove the rest of the clip around the selection', icon: Crop },
   reverse: { id: 'reverse', label: 'Reverse', hint: 'Play it backwards', icon: Rewind },
   silence: { id: 'silence', label: 'Silence', hint: 'Remove it but keep its time empty', icon: VolumeOff },
@@ -53,6 +56,8 @@ export const EDIT_COMMANDS: Record<CommandId, EditCommand> = {
   'fade-out': { id: 'fade-out', label: 'Fade out', hint: 'Get quieter until silent', icon: TrendingDown },
   crossfade: { id: 'crossfade', label: 'Crossfade', hint: 'Blend two neighbouring clips', icon: Blend },
 };
+
+const isOnVideoTrack = (project: Project, clip: Clip) => project.tracks.some((track) => track.kind === 'video' && track.id === clip.trackId);
 
 /** The selected stretch of time or clip. Selections that no longer exist count as none. */
 export function targetIn(project: Project, { clipId, range, trackId } = useEditorStore.getState()): EditTarget | undefined {
@@ -67,6 +72,7 @@ export function isAvailable(id: CommandId, project: Project, target: EditTarget 
   if (id === 'paste') return hasClipboard;
   if (project.clips.length === 0) return false;
   if (id === 'split') return true;
+  if (id === 'freeze') return project.clips.some((clip) => isOnVideoTrack(project, clip));
   if (id === 'trim') return target !== undefined && 'range' in target;
   return target !== undefined;
 }
@@ -103,6 +109,11 @@ export async function runCommand(id: CommandId, project: Project): Promise<void>
   const apply = (recipe: (current: Project) => EditResult) => applyEdit(project.id, label, recipe);
 
   if (id === 'split') return void (await apply((p) => edit.split(p, target, playhead, editor.trackId)));
+  if (id === 'freeze') {
+    const clip = target && 'clipId' in target ? project.clips.find((c) => c.id === target.clipId) : undefined;
+    const clipId = clip && isOnVideoTrack(project, clip) ? clip.id : undefined;
+    return void (await apply((p) => edit.freezeFrame(p, playhead, clipId, editor.trackId)));
+  }
   if (id === 'paste') {
     const { clipboard, range } = editor;
     if (clipboard && (await apply((p) => edit.paste(p, clipboard, playhead, range, editor.trackId)))) clearRange();
@@ -118,7 +129,7 @@ export async function runCommand(id: CommandId, project: Project): Promise<void>
     }
     if (id === 'copy') return;
   }
-  const recipes: Record<Exclude<CommandId, 'split' | 'paste' | 'copy'>, (p: Project) => EditResult> = {
+  const recipes: Record<Exclude<CommandId, 'split' | 'paste' | 'copy' | 'freeze'>, (p: Project) => EditResult> = {
     cut: (p) => edit.remove(p, target),
     delete: (p) => edit.remove(p, target),
     duplicate: (p) => edit.duplicate(p, target),

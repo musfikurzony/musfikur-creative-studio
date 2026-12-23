@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.9.0 (2026-12-23), Phase 9: video editing
+
+- Move, resize and turn pictures by dragging them in the preview
+- Crop, mirror, turn by 90°, fit or fill the canvas, and opacity
+- Freeze frame
+- Project format version 7. Older projects are converted when opened
+
 ## 0.8.0 (2026-12-23), Phase 8: video preview and timeline
 
 - Put videos, images and GIFs on video tracks, with pictures along each clip

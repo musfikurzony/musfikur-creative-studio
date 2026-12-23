@@ -97,7 +97,8 @@ export class PlaybackEngine {
     // Clips without sound count too: the picture may go on after the last sound.
     this.duration = micros(clips.reduce((end, clip) => Math.max(end, clipEnd(clip)), 0));
     // Saving anything gives new objects. Only a real difference is worth interrupting the sound for.
-    if (JSON.stringify(heard) === JSON.stringify(this.clips)) {
+    const sound = (list: readonly Clip[]) => JSON.stringify(list, (key, value: unknown) => (key === 'picture' ? undefined : value));
+    if (sound(heard) === sound(this.clips)) {
       if (!this.session) this.position = this.clamp(this.position);
       return;
     }

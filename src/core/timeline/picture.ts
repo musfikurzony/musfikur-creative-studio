@@ -27,7 +27,7 @@ export function layersAt(project: Pick<Project, 'clips' | 'tracks'>, time: numbe
 }
 
 /** Frame times are rounded, in files as well as here. Asking for a moment slightly inside a frame always gives that frame. */
-const INSIDE = 1000;
+export const INSIDE = 1000;
 
 /** The moment of the file that is seen at `time` on the timeline, in microseconds. */
 export function sourceTimeAt(clip: Pick<Clip, 'start' | 'duration' | 'sourceStart' | 'speed' | 'reversed' | 'still'>, time: number): number {
@@ -35,18 +35,4 @@ export function sourceTimeAt(clip: Pick<Clip, 'start' | 'duration' | 'sourceStar
   const offset = Math.max(0, Math.min(clip.duration, time - clip.start)) * clip.speed;
   const inside = Math.min(INSIDE, sourceLength(clip) / 2);
   return micros(clip.reversed ? clip.sourceStart + sourceLength(clip) - offset - inside : clip.sourceStart + offset + inside);
-}
-
-export interface Box {
-  x: number;
-  y: number;
-  width: number;
-  height: number;
-}
-
-/** The largest box of the picture's shape that fits the canvas, in the middle. */
-export function containBox(canvas: { width: number; height: number }, picture: { width: number; height: number }): Box {
-  const scale = Math.min(canvas.width / picture.width, canvas.height / picture.height);
-  const [width, height] = [picture.width * scale, picture.height * scale];
-  return { x: (canvas.width - width) / 2, y: (canvas.height - height) / 2, width, height };
 }

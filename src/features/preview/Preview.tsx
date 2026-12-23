@@ -1,13 +1,15 @@
 import { ChevronFirst, ChevronLast, Maximize, TriangleAlert } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { buttonClass } from '@/components/ui/buttonStyles';
 import { Tip } from '@/components/ui/Tip';
 import type { Project } from '@/core/project/schema';
 import { stepFrame } from '@/features/timeline/stepFrame';
 import { mediaRepository } from '@/services/storage';
-import type { PreviewPlayer } from '@/services/video/PreviewPlayer';
+import type { PreviewPlayer, VisiblePicture } from '@/services/video/PreviewPlayer';
 import { errorMessage } from '@/stores/errorMessage';
 import { usePlaybackStore } from '@/stores/playbackStore';
+import { usePreviewStore } from '@/stores/previewStore';
+import { PlacementHandles } from './PlacementHandles';
 
 const clock = {
   getPosition: () => {
@@ -29,10 +31,16 @@ export function Preview({ project }: { project: Project }) {
   const [problems, setProblems] = useState<ReadonlyMap<string, unknown>>(new Map());
   const [loadError, setLoadError] = useState<string>();
 
+  const [visible, setVisible] = useState<VisiblePicture[]>([]);
+  const playing = usePlaybackStore((state) => state.status !== 'stopped');
+  const draft = usePreviewStore((state) => state.draft);
+  const lockedTracks = useMemo(() => new Set(tracks.filter((track) => track.locked).map((track) => track.id)), [tracks]);
+
   useEffect(() => {
-    latest.current = { clips, tracks, settings };
+    const shown = draft ? clips.map((clip) => (clip.id === draft.clipId ? { ...clip, picture: draft.picture } : clip)) : clips;
+    latest.current = { clips: shown, tracks, settings };
     player.current?.setProject(latest.current);
-  }, [clips, tracks, settings]);
+  }, [clips, tracks, settings, draft]);
 
   useEffect(() => {
     const [canvas, box] = [canvasRef.current, boxRef.current];
@@ -53,7 +61,7 @@ export function Preview({ project }: { project: Project }) {
           if (!file) throw new Error('The file is missing from this device. Replace it in Media.');
           return openPicture(file);
         };
-        player.current = new PreviewPlayer(canvas, latest.current, open, clock, setProblems);
+        player.current = new PreviewPlayer(canvas, latest.current, open, clock, setProblems, setVisible);
         resize();
       },
       (error: unknown) => active && setLoadError(errorMessage(error)),
@@ -77,6 +85,7 @@ export function Preview({ project }: { project: Project }) {
           style={{ aspectRatio: `${width} / ${height}`, width: `min(100cqw, 100cqh * ${width / height})` }}
         >
           <canvas ref={canvasRef} data-testid="preview" role="img" aria-label="Preview" className="absolute inset-0 size-full object-contain" />
+          {!playing && <PlacementHandles projectId={project.id} canvas={settings.canvas} clips={clips} lockedTracks={lockedTracks} visible={visible} />}
           {(problems.size > 0 || loadError) && (
             <div role="status" className="absolute inset-x-2 bottom-2 grid gap-1 rounded-md bg-bg/90 p-2.5 text-[13px]">
               {loadError && <p>The preview didn’t start. {loadError}</p>}

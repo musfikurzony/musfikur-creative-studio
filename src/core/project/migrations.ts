@@ -1,3 +1,4 @@
+import { PLAIN_PICTURE } from '../timeline/placement';
 import { DEFAULT_AUDIO_EXPORT } from '../audio/exportFormats';
 import { CURRENT_SCHEMA_VERSION, projectSchema, type Project } from './schema';
 
@@ -42,6 +43,12 @@ const migrations: Record<number, Migration> = {
       tracks: tracks.map((track: object) => ({ hidden: false, ...track })),
       clips: clips.map((clip: object) => ({ still: false, muted: false, ...clip })),
     };
+  },
+  // Phase 9 places pictures on the canvas.
+  6: (project) => {
+    const { clips } = project;
+    if (!Array.isArray(clips)) return project;
+    return { ...project, clips: clips.map((clip: object) => ({ picture: PLAIN_PICTURE, ...clip })) };
   },
 };
 

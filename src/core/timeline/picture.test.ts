@@ -7,7 +7,7 @@ import { micros } from '../time/micros';
 import { sampleItem } from '@/test/mediaSamples';
 import * as edit from './edit';
 import { filmstripSlots } from './filmstrip';
-import { containBox, layersAt, sourceTimeAt } from './picture';
+import { layersAt, sourceTimeAt } from './picture';
 import { hasSound, type Clip } from './timeline';
 import { addTrack, shownTracks, updateTrack } from './tracks';
 
@@ -90,14 +90,31 @@ it('pastes onto a track of the right kind, whatever track is selected', () => {
   expect(pasted.clips.filter((clip) => clip.trackId === only(film).trackId)).toHaveLength(2);
 });
 
-it('fits a picture into the canvas', () => {
-  expect(containBox({ width: 100, height: 100 }, { width: 400, height: 200 })).toEqual({ x: 0, y: 25, width: 100, height: 50 });
-});
-
 it('chooses pictures for the visible part of a clip only', () => {
   const clip = { ...only(film), sourceStart: micros(1.3 * S), duration: micros(8 * S) };
   const slots = filmstripSlots(clip, 100, 80, 160, 400);
   expect(slots.map(({ x }) => x)).toEqual([160, 240, 320]);
   expect(slots.map(({ time }) => time / S)).toEqual([2.5, 3.5, 4.5]);
   expect(filmstripSlots(clip, 100, 80, 0, 10)[0]?.time).toBe(1.3 * S);
+});
+
+it('freezes the frame under the playhead and moves the rest along', () => {
+  const { project, selectClip } = edit.freezeFrame(film, micros(4.51 * S));
+  const lane = edit.trackLane(project, only(film).trackId);
+  // At 30 frames a second, frame 135 is on screen, which begins at 4.5 seconds.
+  expect(lane.map(({ start, duration, sourceStart, still }) => [start / S, duration / S, sourceStart / S, still])).toEqual([
+    [0, 4.5, 0, false],
+    [4.5, 3, 4.5, true],
+    [7.5, 5.5, 4.5, false],
+  ]);
+  expect(lane[1]?.id).toBe(selectClip);
+  expect(layersAt(project, 6 * S).map(({ clip }) => sourceTimeAt(clip, 6 * S))).toEqual([4.5 * S + 1000]);
+  expect(() => edit.freezeFrame(film, micros(11 * S))).toThrow('Put the playhead');
+});
+
+it('places a picture and only joins pieces that are placed alike', () => {
+  const halves = edit.split(film, undefined, 2 * S).project;
+  const moved = edit.setPicture(halves, only(halves).id, () => ({ x: 0.25 })).project;
+  expect(only(moved).picture).toMatchObject({ x: 0.25, scale: 1 });
+  expect(() => edit.join(moved, { clipId: only(halves).id })).toThrow('same recording');
 });

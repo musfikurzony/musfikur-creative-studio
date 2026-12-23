@@ -193,7 +193,7 @@ function Tools({ workspace, project }: Props) {
         <>
           <ProjectMedia project={project} soundOnly={isAudio} />
           {isAudio && <RecordPanel projectId={project.id} />}
-          <EditTools project={project} />
+          <EditTools project={project} forVideo={!isAudio} />
         </>
       )}
       {workspace.planned.length > 0 && (

@@ -1,7 +1,7 @@
 import { EditError } from '../project/EditError';
 import { createId } from '../project/createProject';
 import type { Project } from '../project/schema';
-import { micros, type Micros } from '../time/micros';
+import { frameToMicros, micros, microsToFrame, type Micros } from '../time/micros';
 import {
   continues,
   cutLane,
@@ -20,6 +20,8 @@ import {
   withCrossfades,
   type Lane,
 } from './lane';
+import { INSIDE, sourceTimeAt } from './picture';
+import type { Placement } from './placement';
 import { clipEnd, hasSound, PLAIN_CLIP, sourceLength, type Clip, type Track } from './timeline';
 import { addTrack, findTrack, tracksOf, type TrackKind } from './tracks';
 
@@ -140,6 +142,32 @@ export function detachSound(source: Project, clipId: string): EditResult {
   if (!hasSound(clip)) throw new EditError('This clip has no sound to detach.');
   const silent = updateClip(source, clipId, (c) => ({ ...c, muted: true }));
   return placeFreely(silent, clip, ...tracksOf(source, 'audio'));
+}
+
+/** `change` is worked out from the placement as it is saved, which may be newer than what the screen shows. */
+export const setPicture = (project: Project, clipId: string, change: (before: Placement) => Partial<Placement>): EditResult => ({
+  project: updateClip(project, clipId, (clip) => ({ ...clip, picture: { ...clip.picture, ...change(clip.picture) } })),
+});
+
+/** How long a frozen frame is shown at first. */
+const FREEZE = micros(3_000_000);
+
+/** Holds the frame under the playhead for a while. What follows moves along. */
+export function freezeFrame(project: Project, playhead: Micros, clipId?: string, trackId?: string): EditResult {
+  const { frameRate } = project.settings;
+  const time = frameToMicros(microsToFrame(playhead, frameRate), frameRate);
+  const under = (clip: Clip) => clip.start <= time && clipEnd(clip) > time;
+  const track = findTrack(project, clipId === undefined ? trackId : requireClip(project, clipId).trackId, 'video');
+  const lane = track ? trackLane(project, track.id) : [];
+  const clip = lane.findLast((c) => under(c) && (clipId === undefined || c.id === clipId)) ?? lane.findLast(under);
+  if (!track || !clip) throw new EditError('Put the playhead on a video first.');
+  if (clip.still) throw new EditError('This is already a still picture. Drag its edges to change its length.');
+  const frozen: Clip = {
+    ...PLAIN_CLIP,
+    ...{ id: createId(), trackId: track.id, assetId: clip.assetId, start: micros(0), duration: FREEZE },
+    ...{ sourceStart: micros(Math.max(0, sourceTimeAt(clip, time) - INSIDE)), still: true, picture: clip.picture },
+  };
+  return { project: withLane(project, track.id, insertClips(lane, time, FREEZE, [frozen])), selectClip: frozen.id };
 }
 
 export const setClipMuted = (project: Project, clipId: string, muted: boolean): EditResult => ({

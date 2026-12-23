@@ -104,6 +104,16 @@ Status: **Done** means built and tested. **Planned** means not built.
 | Animated GIFs | Move and repeat, in browsers with ImageDecoder. Others show the first picture |
 | Browsers without frame decoding | Fall back to the built-in player, with fewer frames per second |
 
+## Done (Phase 9)
+
+| Feature | Notes |
+|---|---|
+| Move, resize and turn a picture | By dragging in the preview, or with sliders in the Clip panel. Sticks to the middle and to right angles |
+| Crop, mirror, turn by 90°, opacity | In the Clip panel |
+| Fit inside or fill the canvas | In the picture's own shape, never stretched |
+| Freeze frame | Holds the picture under the playhead. Any length |
+| Speed, reverse, split, trim, duplicate | For picture and sound together. Backwards the preview is less sharp |
+
 ## Pending (part of the interface, not built yet)
 
 | Feature | Phase |
@@ -114,7 +124,6 @@ Status: **Done** means built and tested. **Planned** means not built.
 
 | Area | Phase |
 |---|---|
-| Video editing | 9 |
 | Text, transitions, effects | 10 |
 | Combined audio and video editing | 11 |
 | Music visualizer | 12 |

@@ -9,6 +9,8 @@ const STEPS = [
   ['Trim', 'Drag the left or right edge of a clip. Drag it back to bring the sound back.'],
   ['Select a part', 'Drag across a waveform or the pictures of a video. On a touch screen, use the [ and ] buttons to start and end at the playhead.'],
   ['Video', 'A video keeps its own sound, so they stay in sync. Use Detach sound in the Clip panel to edit the sound by itself. Pictures on a higher track cover the ones below.'],
+  ['Picture', 'Click a picture in the preview, then drag it to move it, a corner to resize it, or the round arrow to turn it. Crop, mirror and fill the canvas in the Clip panel.'],
+  ['Freeze', 'Holds the picture under the playhead for 3 seconds. Drag its edges to change that.'],
   ['Remove a part', 'Select it, then press Delete. What follows moves up. Use Silence to keep the time empty.'],
   ['Fade', 'Drag the round dots at the top corners of a clip.'],
   ['Tracks', 'Add a track below the others, then drag clips between them. New and pasted clips go to the track you clicked last, if it is the right kind.'],

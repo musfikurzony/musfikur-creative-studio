@@ -48,11 +48,6 @@ export const WORKSPACES: readonly Workspace[] = [
     layout: 'editor',
     planned: [
       {
-        title: 'Video editing',
-        phase: 9,
-        items: ['Crop, resize and rotate', 'Freeze frame'],
-      },
-      {
         title: 'Text, transitions and effects',
         phase: 10,
         items: [

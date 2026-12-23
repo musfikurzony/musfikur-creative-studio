@@ -1,4 +1,5 @@
 import type { Project } from '../project/schema';
+import { PLAIN_PICTURE } from './placement';
 import { micros, type Micros } from '../time/micros';
 
 export type Clip = Project['clips'][number];
@@ -16,6 +17,7 @@ export const PLAIN_CLIP: Omit<Clip, 'id' | 'trackId' | 'assetId' | 'start' | 'du
   speed: 1,
   keepPitch: true,
   pitch: 0,
+  picture: PLAIN_PICTURE,
 };
 
 /** How much of the file a clip uses. */

@@ -9,6 +9,13 @@ import type { PictureSource } from './openPicture';
 
 export type PreviewProject = Pick<Project, 'clips' | 'tracks' | 'settings'>;
 
+/** A picture under the playhead, with the size of its file. */
+export interface VisiblePicture {
+  clipId: string;
+  width: number;
+  height: number;
+}
+
 export interface PreviewClock {
   /** Where the sound is, in microseconds. */
   getPosition(): number;
@@ -34,6 +41,8 @@ export class PreviewPlayer {
   private readonly openSource: (assetId: string) => Promise<PictureSource>;
   private readonly clock: PreviewClock;
   private readonly onProblems: (problems: ReadonlyMap<string, unknown>) => void;
+  private readonly onVisible: (visible: VisiblePicture[]) => void;
+  private visible = '[]';
   private project: PreviewProject;
   private readonly sources = new Map<string, Promise<PictureSource>>();
   private readonly clips = new Map<string, ClipFrames>();
@@ -52,12 +61,15 @@ export class PreviewPlayer {
     clock: PreviewClock,
     /** Called with the clips under the playhead that cannot be shown, when that changes. */
     onProblems: (problems: ReadonlyMap<string, unknown>) => void,
+    /** Called with what is under the playhead, from back to front, when that changes. */
+    onVisible: (visible: VisiblePicture[]) => void,
   ) {
     this.canvas = canvas;
     this.project = project;
     this.openSource = openSource;
     this.clock = clock;
     this.onProblems = onProblems;
+    this.onVisible = onVisible;
     const tick = () => {
       this.update();
       this.animation = requestAnimationFrame(tick);
@@ -181,6 +193,14 @@ export class PreviewPlayer {
     } else this.waitingSince = undefined;
 
     const exact = pictures.every(({ found, failed }) => failed || found?.exact);
+    const visible = layers.flatMap(({ clip }, index) => {
+      const picture = pictures[index]?.found?.picture;
+      return picture ? [{ clipId: clip.id, width: picture.width, height: picture.height }] : [];
+    });
+    if (JSON.stringify(visible) !== this.visible) {
+      this.visible = JSON.stringify(visible);
+      this.onVisible(visible);
+    }
     const key = [frame, exact, ...pictures.map(({ found }) => found?.frame)].join();
     // Nothing new since the last time. This is what happens most while paused.
     this.settled = pictures.every(({ found, failed }) => failed || (found?.exact && found.frame === frame));

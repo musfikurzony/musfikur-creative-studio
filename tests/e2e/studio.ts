@@ -48,7 +48,9 @@ export const watchPreview = (page: Page) =>
     copy.height = 90;
     const context = copy.getContext('2d', { willReadFrequently: true })!;
     window.pixels = (points) => {
-      const preview = document.querySelector<HTMLCanvasElement>('[data-testid=preview]')!;
+      const preview = document.querySelector<HTMLCanvasElement>('[data-testid=preview]');
+      // Not there yet, for example right after a reload.
+      if (!preview) return points.map(() => [-1, -1, -1]);
       context.drawImage(preview, 0, 0, 160, 90);
       const { data } = context.getImageData(0, 0, 160, 90);
       return points.map(([x, y]) => {

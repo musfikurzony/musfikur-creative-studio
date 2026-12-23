@@ -147,6 +147,12 @@ also works in a worker, for video export.
 
 **Still pictures** are clips with `still` set. They can be any length and have no sound.
 
+**Placement is stored in fractions of the canvas**, so a project keeps its layout when its format changes. `geometryOf` in
+`core/timeline/placement.ts` is the only place that turns it into positions. Drawing, dragging handles and clicking all use it.
+
+**Dragging makes a draft.** The preview draws the draft at once, and one edit is saved when the mouse is released. That edit
+is worked out from the saved project, so quick changes one after another cannot undo each other.
+
 ## Changes from the original specification
 
 | Specification | Now | Reason |
