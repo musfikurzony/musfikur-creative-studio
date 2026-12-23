@@ -77,7 +77,7 @@ background tabs, where timers run only once a second.
 `StreamResampler` keeps its state between blocks, so the result is the same however the sound is divided.
 
 **Decoding uses WebCodecs, with a fallback.** Where a browser cannot decode a format that way, `decodeAudioData` loads the whole
-file, up to 15 minutes. The browser tests do not cover this fallback.
+file, up to 15 minutes. The browser tests cover playback this way, but not making waveforms.
 
 **Waveforms are a cache.** Each stores the lowest and highest of every 128 samples. Coarser levels are derived in memory. They can
 always be made again, so they are not part of backups, and failing to save one is not an error.

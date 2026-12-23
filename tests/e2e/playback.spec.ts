@@ -211,3 +211,12 @@ test('a deleted file is explained instead of breaking the timeline', async ({ pa
   await button(page, 'Play').click();
   await expect(page.getByText('A clip can’t be played').first()).toBeVisible();
 });
+
+test('MP3 plays in browsers without WebCodecs audio', async ({ page }) => {
+  await listen(page);
+  await page.addInitScript(() => Reflect.deleteProperty(window, 'AudioDecoder'));
+  await openAudioStudio(page, fixture('tone.mp3'), ['tone.mp3']);
+  await button(page, 'Play').click();
+  await expect.poll(() => level(page)).toBeGreaterThan(0.05);
+  await expect(clock(page)).toHaveText(/0:02\./);
+});
