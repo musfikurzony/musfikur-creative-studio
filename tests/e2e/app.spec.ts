@@ -157,8 +157,7 @@ test('panels collapse, expand and remember their size', async ({ page, isMobile 
   await expect.poll(async () => Math.abs((await panel.boundingBox())!.width - resized)).toBeLessThan(3);
 });
 
-test('missing files are not answered with a web page', async ({ page, baseURL, consoleErrors }) => {
-  test.skip(baseURL?.includes('localhost:4173') ?? false, 'Only Cloudflare Pages applies these rules.');
+test('missing files are not answered with a web page', async ({ page, consoleErrors }) => {
   await page.goto('/');
   const look = (path: string) =>
     page.evaluate(async (url) => {

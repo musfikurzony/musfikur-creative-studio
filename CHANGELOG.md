@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.16.1 (2026-12-24)
+
+- Signing out finishes even when the page is closed right after the click
+
 ## 0.16.0 (2026-12-24): cloud sync
 
 - Optional accounts: work on the same projects on several devices. Without an account the app never contacts the cloud

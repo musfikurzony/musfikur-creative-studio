@@ -38,10 +38,10 @@ const listSchema = z.object({ projects: z.array(z.object({ id: z.string(), versi
 const projectSchema = z.object({ version: z.number(), data: z.string() });
 const versionSchema = z.object({ version: z.number() });
 
-async function call<T>(schema: z.ZodType<T>, method: string, path: string, body?: string): Promise<T> {
+async function call<T>(schema: z.ZodType<T>, method: string, path: string, body?: string, keepalive = false): Promise<T> {
   let response: Response;
   try {
-    response = await fetch(`/api${path}`, { method, credentials: 'same-origin', ...(body === undefined ? {} : { body }), signal: AbortSignal.timeout(60_000) });
+    response = await fetch(`/api${path}`, { method, credentials: 'same-origin', keepalive, ...(body === undefined ? {} : { body }), signal: AbortSignal.timeout(60_000) });
   } catch (error) {
     throw new OfflineError({ cause: error });
   }
@@ -84,6 +84,7 @@ export const cloudAccount = {
     const [recovery, newKey, newRecovery] = await Promise.all([recoveryKey(name, code), passwordKey(name, password), recoveryKey(name, recoveryCode)]);
     return { ...(await post(userSchema, '/recover', { name: cleanName(name), recovery, newKey, newRecovery })), recoveryCode };
   },
-  signOut: async () => void (await post(z.object({}), '/signout')),
+  // Finishes even when the page is closed right after the click.
+  signOut: async () => void (await call(z.object({}), 'POST', '/signout', '{}', true)),
   deleteAccount: async (name: string, password: string) => void (await post(z.object({}), '/delete-account', { key: await passwordKey(name, password) })),
 };

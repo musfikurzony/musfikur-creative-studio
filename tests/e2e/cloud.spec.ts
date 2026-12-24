@@ -143,6 +143,7 @@ test('a forgotten password is replaced with the recovery code', async ({ page, c
   const name = newName();
   const code = await signUp(page, name);
   await page.getByRole('button', { name: 'Sign out' }).click();
+  await expect(page.getByRole('group', { name: 'What to do' })).toBeVisible();
   await fill(page, 'Sign in', { Name: name, Password: 'not the password' });
   await expect(page.getByRole('alert')).toHaveText('The name or password is wrong.');
   await fill(page, 'Forgot password', { Name: name, 'Recovery code': code.toLowerCase(), 'New password': 'another password' }, 'Set new password');
@@ -154,7 +155,20 @@ test('a forgotten password is replaced with the recovery code', async ({ page, c
   await page.locator('form').getByRole('button', { name: 'Create account' }).click();
   await expect(page.getByRole('alert')).toHaveText('This sign-up code is wrong.');
   // The browser itself logs refused requests.
-  expect(consoleErrors.splice(0).every((text) => text.includes('status of 403'))).toBe(true);
+  expect(consoleErrors.splice(0).filter((text) => !text.includes('status of 403'))).toEqual([]);
+});
+
+test('signing out works even when the page is left at once', async ({ page, consoleErrors }) => {
+  const name = newName();
+  await signUp(page, name);
+  await page.getByRole('button', { name: 'Sign out' }).click();
+  await page.goto('/');
+  await expect.poll(() => page.evaluate(async () => (await fetch('/api/projects')).status)).toBe(401);
+  await fill(page, 'Sign in', { Name: name, Password: PASSWORD });
+  await expect(status(page)).toContainText('Up to date');
+  await deleteAccount(page);
+  // The browser itself logs refused requests.
+  expect(consoleErrors.splice(0).filter((text) => !text.includes('status of 401'))).toEqual([]);
 });
 
 test('without an account the app never contacts the cloud', async ({ page }) => {
