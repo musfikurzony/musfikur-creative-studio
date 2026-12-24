@@ -231,12 +231,36 @@ not part of backups and can be deleted at any time.
 **Versions are kept in the same transaction as the change that follows them** (`indexedDbProjectRepository.ts`), as the record was stored. A
 version is due ten minutes after the last one, or when the change comes after a pause of ten minutes. Media is not copied.
 
+## Cloud sync
+
+**The device stays in charge.** Projects are always edited in IndexedDB, and syncing runs beside that. The server is one Pages Function
+(`functions/api`, with the code in `server`) in front of a D1 database, so everything stays on the `pages.dev` address. Without an account no
+request is ever made.
+
+**One table decides what happens to a project** (`core/cloud/plan.ts`): the revision here, the version there, and what both were when they
+were last the same. Every upload names the version it builds on, and the database refuses it in the same statement if that is no longer the
+newest. When both sides changed, the other one is added as a second project. A change always wins over a deletion.
+
+**Steps that belong together share a transaction** (`syncRepository.ts`). A download is only stored if the project still has the revision it
+had when syncing began, so an edit made in the meantime is not lost. The project on screen is not replaced while playing, recording or
+exporting, and is never deleted.
+
+**The server does not look inside projects.** They are compressed text of at most 1.4 MB. What comes back is checked like any imported file.
+
+**Files have the same ID everywhere**, made from their content. For projects from before 0.16.0, a file with the same kind, size and length
+takes the ID that is missing (`mediaStore.ts`).
+
+**Passwords stay in the browser.** It sends a key made with 600,000 rounds of PBKDF2, and the server stores a salted hash of that. This also
+fits the 10 ms of processor time of a free Worker. Sessions are random tokens in a `__Host-` cookie, stored as hashes. Changes need the
+app's own `Origin`. Tries are counted for each address, and accounts need a sign-up code because the free limits are shared with everything
+else in the owner's Cloudflare account.
+
 ## Changes from the original specification
 
 | Specification | Now | Reason |
 |---|---|---|
 | FFmpeg.wasm | Not installed | Added in the phase that first uses them |
-| Workers, D1, R2 | Not set up | Optional cloud sync comes after local editing works |
+| R2 | Not set up | Media files stay on each device until the owner turns R2 on |
 | TypeScript, latest | 6.0 | typescript-eslint does not support 7 yet |
 
 Added: `zod` (validation), `idb` (IndexedDB with promises), `react-router`, `react-resizable-panels`, `lucide-react`.
@@ -244,7 +268,7 @@ Added: `zod` (validation), `idb` (IndexedDB with promises), `react-router`, `rea
 ## Security
 
 `public/_headers` sets a strict Content Security Policy for Cloudflare Pages: only the app's own scripts run, and `eval`
-is blocked. zod is set to `jitless` because of this. `'wasm-unsafe-eval'` allows only WebAssembly, for the MP3 and FLAC encoders and the AI models. `npm run dev` and `npm run preview`
-do not apply this file. To test with it, run `npm run build` then `npx wrangler pages dev`.
+is blocked. zod is set to `jitless` because of this. `'wasm-unsafe-eval'` allows only WebAssembly, for the MP3 and FLAC encoders and the AI models. `npm run dev` does not
+apply this file, `npm run preview` does.
 
-Optional cloud APIs should be Pages Functions in this project, so everything stays on the `pages.dev` address.
+The cloud part has its own rules, see Cloud sync.

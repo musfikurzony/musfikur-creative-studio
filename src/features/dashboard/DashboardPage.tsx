@@ -18,8 +18,8 @@ export function DashboardPage() {
       <title>Musfikur Creative Studio</title>
       <h1 className="font-wide text-[clamp(1.75rem,4vw,2.5rem)] leading-tight">Create. Edit. Visualize.</h1>
       <p className="mt-2 max-w-[62ch] text-muted">
-        Collect your media, then cut, arrange and fade audio on a timeline. Video tools arrive in later releases, and each workspace
-        shows what’s planned.
+        Edit audio and video on one timeline, turn music into moving pictures, and save the result as a file. Everything happens on your
+        own device.
       </p>
       <div className="mt-8 grid gap-10 lg:grid-cols-[minmax(0,1fr)_300px] lg:gap-12">
         <div className="grid min-w-0 content-start gap-10">

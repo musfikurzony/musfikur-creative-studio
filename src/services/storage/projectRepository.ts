@@ -21,7 +21,7 @@ export interface ProjectVersion {
   duration: Micros;
 }
 
-/** Where projects live. IndexedDB today; optional cloud sync can implement the same interface later. */
+/** Where projects live. Cloud sync works beside it, see syncRepository.ts. */
 export interface ProjectRepository {
   list(): Promise<ProjectList>;
   get(id: string): Promise<Project | undefined>;

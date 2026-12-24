@@ -5,6 +5,7 @@ import { Logo } from '@/components/ui/Logo';
 import { Tip } from '@/components/ui/Tip';
 import { UndoButtons } from '@/features/timeline/UndoButtons';
 import { useProjectStore } from '@/stores/projectStore';
+import { CloudButton } from './CloudButton';
 import { ProjectTitle } from './ProjectTitle';
 import { DesktopWorkspaceNav } from './WorkspaceNav';
 
@@ -33,7 +34,9 @@ export function TopBar() {
           <UndoButtons />
         </>
       )}
-      <div className="ml-auto">
+      <div className="ml-auto flex items-center gap-1.5">
+        {/* A phone has no room for it beside the project's name. */}
+        <CloudButton {...(projectId ? { className: 'max-sm:hidden' } : {})} />
         <DesktopWorkspaceNav />
       </div>
     </header>

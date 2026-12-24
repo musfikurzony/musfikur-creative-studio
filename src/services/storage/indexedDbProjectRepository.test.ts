@@ -95,7 +95,7 @@ describe('IndexedDB project repository', () => {
     v1.close();
     expect(await repository.get(project.id)).toEqual(project);
     const upgraded = await openDB(dbName);
-    expect([...upgraded.objectStoreNames]).toEqual(['media', 'mediaFiles', 'projects', 'smallCopies', 'thumbnails', 'versions', 'waveforms']);
+    expect([...upgraded.objectStoreNames]).toEqual(['cloudSync', 'media', 'mediaFiles', 'projects', 'smallCopies', 'thumbnails', 'versions', 'waveforms']);
     upgraded.close();
   });
 });

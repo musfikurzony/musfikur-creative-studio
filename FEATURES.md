@@ -192,6 +192,15 @@ Everything runs on the user's device. Nothing is uploaded, and the rest of the a
 | Preview sharpness | Full, half or quarter |
 | Earlier versions | Up to 30 for each project, about ten minutes of editing apart, in the menu of a project |
 
+## Done (cloud sync)
+
+| Feature | Notes |
+|---|---|
+| Accounts | Name and password, no email address. A recovery code replaces a forgotten password. Creating one needs a sign-up code |
+| Synced projects | A few seconds after each edit, every two minutes, and when the app is opened or left |
+| Changes in two places | Both are kept, as two projects |
+| Files on another device | Not uploaded. Importing the same file is enough |
+
 ## Pending (part of the interface, not built yet)
 
 | Feature | Phase |
@@ -203,4 +212,4 @@ Everything runs on the user's device. Nothing is uploaded, and the rest of the a
 | Area | Phase |
 |---|---|
 | Text to speech, sharper video from small files | Open. Free models are too large or not free for every use |
-| Optional cloud sync | Open. Needs a decision about accounts |
+| Media files in the cloud | Needs Cloudflare R2 |

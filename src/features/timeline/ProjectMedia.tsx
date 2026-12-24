@@ -32,6 +32,8 @@ export function ProjectMedia({ project, soundOnly }: Props) {
     ? project.assets.filter(({ id, kind }) => kind === 'audio' || (kind === 'video' && items.find((item) => item.id === id)?.audioCodec !== null))
     : project.assets;
 
+  const missing = status === 'ready' ? files.filter(({ id }) => !items.some((item) => item.id === id)) : [];
+
   useEffect(() => {
     if (status === 'idle') void load();
   }, [status, load]);
@@ -61,6 +63,21 @@ export function ProjectMedia({ project, soundOnly }: Props) {
       <div className="-mt-2 empty:hidden">
         <ImportStatus />
       </div>
+      {missing.length > 0 && !importing && (
+        <div role="note" aria-label="Files that are not on this device" className="mt-3 rounded-md border border-line-strong/60 px-3 py-2 text-[13px]">
+          <p>
+            {missing.length === 1 ? 'This file isn’t' : `These ${missing.length} files aren’t`} on this device. Import {missing.length === 1 ? 'it' : 'them'} here, and the timeline finds {missing.length === 1 ? 'it' : 'them'}.
+          </p>
+          <ul className="mt-1 text-muted">
+            {missing.slice(0, 8).map(({ id, name }) => (
+              <li key={id} className="truncate" title={name}>
+                {name}
+              </li>
+            ))}
+            {missing.length > 8 && <li>and {missing.length - 8} more</li>}
+          </ul>
+        </div>
+      )}
       {files.length === 0 ? (
         <p className="mt-3 text-[13px] text-muted">{soundOnly ? 'Audio in this project will be listed here.' : 'Videos, images and audio in this project will be listed here.'}</p>
       ) : (

@@ -15,6 +15,9 @@ export interface ImportJob {
   message?: string;
 }
 
+/** A file that a project from another device refers to. */
+export type MissingFile = Pick<MediaItem, 'id' | 'kind' | 'sizeBytes' | 'duration'>;
+
 export interface MediaState {
   status: 'idle' | 'loading' | 'ready' | 'error';
   error?: string;
@@ -26,8 +29,9 @@ export interface MediaState {
   /**
    * Imports files one at a time, so memory use stays flat however many are chosen.
    * `onItem` runs for each file that is now in the library, including ones that already were.
+   * A file that is one of the `missing` ones takes its place.
    */
-  importFiles(files: readonly File[], onItem?: (item: MediaItem) => Promise<void>): Promise<void>;
+  importFiles(files: readonly File[], onItem?: (item: MediaItem) => Promise<void>, missing?: () => readonly MissingFile[]): Promise<void>;
   cancelImport(): void;
   clearJobs(): void;
   rename(id: string, name: string): Promise<void>;
@@ -52,18 +56,24 @@ export function createMediaStore({ repository, probe, getSpace }: Dependencies) 
     const updateJob = (id: string, change: Partial<ImportJob>) =>
       set(({ jobs }) => ({ jobs: jobs.map((job) => (job.id === id ? { ...job, ...change } : job)) }));
 
-    async function importOne(file: File, signal: AbortSignal): Promise<{ item: MediaItem; duplicate: boolean }> {
+    async function importOne(file: File, signal: AbortSignal, missing: readonly MissingFile[]): Promise<{ item: MediaItem; duplicate: boolean }> {
       if (file.size > MAX_FILE_BYTES) throw new Error('This file is larger than the 4 GB limit.');
       const space = await getSpace();
       if (space && file.size > space.available) throw new Error('There isn’t enough storage space in this browser.');
 
       const { details, thumbnail, fingerprint } = await probe(file, signal);
       const existing = fingerprint && get().items.find((item) => item.fingerprint === fingerprint);
-      if (existing) return { item: existing, duplicate: true };
+      const wanted = missing.find(
+        ({ kind, sizeBytes, duration }) =>
+          // Browsers round lengths a little differently.
+          kind === details.kind && sizeBytes === file.size && Math.abs((duration ?? 0) - (details.duration ?? 0)) < 50_000,
+      );
+      if (existing && (!wanted || wanted.id === existing.id)) return { item: existing, duplicate: true };
 
       const item: MediaItem = {
         version: 1,
-        id: createId(),
+        // The same on every device, so that a synced project finds its files.
+        id: wanted?.id ?? (fingerprint ? `file-${fingerprint}` : createId()),
         name: cleanMediaName(file.name),
         sizeBytes: file.size,
         fingerprint,
@@ -92,7 +102,7 @@ export function createMediaStore({ repository, probe, getSpace }: Dependencies) 
         }
       },
 
-      importFiles(files, onItem) {
+      importFiles(files, onItem, missing) {
         if (files.length === 0) return Promise.resolve();
         if (queued === 0) {
           controller = new AbortController();
@@ -116,7 +126,7 @@ export function createMediaStore({ repository, probe, getSpace }: Dependencies) 
             }
             updateJob(id, { status: 'working' });
             try {
-              const { item, duplicate } = await importOne(file, signal);
+              const { item, duplicate } = await importOne(file, signal, missing?.() ?? []);
               try {
                 await onItem?.(item);
               } catch (error) {

@@ -103,6 +103,24 @@ describe('importing', () => {
   });
 });
 
+describe('files of a synced project', () => {
+  const missing = [{ id: 'from-laptop', kind, duration, sizeBytes: 3 }];
+
+  it('take the place of the missing one, even when the file is already here', async () => {
+    const store = makeStore();
+    await store.getState().importFiles([file('one')]);
+    const found: string[] = [];
+    await store.getState().importFiles([file('one'), file('three')], async (item) => void found.push(item.id), () => missing);
+    expect(found).toEqual(['from-laptop', 'file-three']);
+    expect(await repository.getFile('from-laptop')).toBeDefined();
+  });
+
+  it('get the same ID on every device', async () => {
+    await makeStore().getState().importFiles([file('one')]);
+    expect((await repository.list())[0]?.id).toBe('file-one');
+  });
+});
+
 describe('restoring a backup', () => {
   const entry = (id: string) => ({ item: sampleItem(id), file: new Blob([mp3Bytes]), thumbnail: null });
 

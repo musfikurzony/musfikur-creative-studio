@@ -35,6 +35,8 @@ export interface ProjectState {
 
   loadLibrary(): Promise<void>;
   openProject(id: string): Promise<void>;
+  /** Shows what is stored now, after something other than an edit changed it. */
+  refreshProject(id: string): Promise<void>;
   closeProject(): void;
   createProject(name: string, settings: ProjectSettings): Promise<Project>;
   renameProject(id: string, name: string): Promise<void>;
@@ -139,6 +141,13 @@ export function createProjectStore(repository: ProjectRepository) {
         // Ignore a slow result if the user has moved on to something else.
         if (get().current === loading) set({ current: next });
       },
+
+      refreshProject: (id) =>
+        inTurn(async () => {
+          const project = await repository.get(id);
+          // The steps so far belong to another timeline.
+          if (project && isOpen(id)) set({ current: { status: 'ready', id, project }, history: EMPTY_HISTORY });
+        }),
 
       closeProject: () => set({ current: { status: 'none' }, history: EMPTY_HISTORY }),
 

@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.16.0 (2026-12-24): cloud sync
+
+- Optional accounts: work on the same projects on several devices. Without an account the app never contacts the cloud
+- A project changed on two devices at once is kept twice, so no work is lost
+- Files are recognized on every device: import the same file, and a synced project finds it. Media itself is not uploaded
+- A list of the files that are not on this device, in the Audio and Video Studio
+
 ## 0.15.0 (2026-12-23), Phase 15: optimization
 
 - Large projects are much quicker: only clips on screen are drawn, and an edit redraws only what it changed

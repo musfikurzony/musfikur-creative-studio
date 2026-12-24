@@ -38,6 +38,10 @@ export const routes: RouteObject[] = [
               return redirect(workspacePath(last?.id ?? 'video', id));
             },
           },
+          {
+            path: 'account',
+            lazy: async () => ({ Component: (await import('@/features/account/AccountPage')).AccountPage }),
+          },
           { path: 'projects/:projectId/:workspaceId', ...workspaceRoute },
           { path: 'workspaces/:workspaceId', ...workspaceRoute },
           { path: '*', element: <NotFound /> },

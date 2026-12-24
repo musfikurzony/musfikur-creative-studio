@@ -7,6 +7,8 @@ import { Modal } from '@/components/ui/Modal';
 import { MAX_NAME_LENGTH, projectNameSchema, type ProjectSummary } from '@/core/project/schema';
 import { notify } from '@/stores/notificationStore';
 import { errorMessage } from '@/stores/errorMessage';
+import { syncRepository } from '@/services/storage';
+import { useCloudStore } from '@/stores/cloudStore';
 import { useProjectStore } from '@/stores/projectStore';
 import { VersionsDialog } from './VersionsDialog';
 import { saveBackup } from './backupActions';
@@ -118,11 +120,14 @@ function RenameDialog({ project, onClose, returnFocus }: DialogProps) {
 }
 
 function DeleteDialog({ project, onClose, returnFocus }: DialogProps) {
+  const isSynced = useCloudStore((state) => state.user !== undefined);
   const [error, setError] = useState<string>();
 
   async function confirm() {
     try {
       await useProjectStore.getState().deleteProject(project.id);
+      // Someone who is signed out deletes it only here. It comes back when they sign in.
+      if (!isSynced) await syncRepository.forget(project.id);
       onClose();
       notify({ tone: 'info', title: `Deleted “${project.name}”` });
     } catch (cause) {
@@ -137,7 +142,7 @@ function DeleteDialog({ project, onClose, returnFocus }: DialogProps) {
       returnFocus={returnFocus}
       onOpenChange={(open) => !open && onClose()}
       title={`Delete “${project.name}”?`}
-      description="This removes the project from this device. You can’t undo it, and its earlier versions go too. Its media stays in the Media Library."
+      description={`This removes the project from ${isSynced ? 'all your devices' : 'this device'}. You can’t undo it, and its earlier versions go too. Its media stays in the Media Library.`}
     >
       {error && (
         <p role="alert" className="mb-4 text-danger">

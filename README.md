@@ -3,7 +3,7 @@
 Create. Edit. Visualize.
 
 A browser-based audio and video editor, built one tested milestone at a time.
-**Current release: 0.15.0, Phase 15, optimization.** You can create projects, import media, record, add effects, and cut, arrange, fade, mix and export audio on
+**Current release: 0.16.0, optional cloud sync.** You can create projects, import media, record, add effects, and cut, arrange, fade, mix and export audio on
 several tracks with undo. Videos and images can be put on the timeline and watched in sync with the sound, and cropped, moved, resized, turned and frozen, with titles, subtitles, transitions, color effects and movement. Music can follow the picture and get quieter under speech. Projects can be exported as MP4 or WebM up to 4K. Optional AI helpers write subtitles, remove pauses and backgrounds, and more, all on the user's own device.
 See [FEATURES.md](FEATURES.md) for what works today and [ROADMAP.md](ROADMAP.md) for what comes next.
 
@@ -33,7 +33,7 @@ To stop the app, click the black window and press `Ctrl` + `C`. Next time you on
 | `npm run check` | Code rules, unit tests and a production build |
 | `npx playwright install chromium` | Downloads the test browser. Needed once |
 | `npm run e2e` | Opens a real browser and tests the app on desktop and mobile sizes |
-| `npm run preview` | Runs the production build at <http://localhost:4173>. Run `npm run build` first |
+| `npm run preview` | Runs the production build with cloud sync at <http://localhost:4173>. Run `npm run build` first. The sign-up code there is `local-test` |
 
 ## Put it online (Cloudflare Pages)
 
@@ -51,6 +51,14 @@ npm run deploy
 
 The Cloudflare project already exists, so this only uploads a new version. The address is <https://musfikur-creative-studio.pages.dev>. The project name is set in `wrangler.toml`.
 
+This also updates the cloud database (Cloudflare D1), whose tables are described in `migrations`.
+
+People need a sign-up code to create an account. To change it, run this and type the new code when asked, then publish again:
+
+```bat
+npx wrangler pages secret put SIGNUP_CODE
+```
+
 This project uses *Direct Upload*: publishing happens when you run the command. Cloudflare cannot switch a Direct Upload
 project to automatic GitHub publishing later. If you want that, create a new Pages project connected to GitHub, with
 build command `npm run build` and output folder `dist`.
@@ -60,6 +68,8 @@ To run the browser tests against the live site:
 ```bat
 set E2E_BASE_URL=https://musfikur-creative-studio.pages.dev&& npx playwright test
 ```
+
+The tests of cloud sync are skipped there unless `E2E_SIGNUP_CODE` is set too. They delete the accounts they create.
 
 ## Get the code from GitHub
 

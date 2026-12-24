@@ -5,6 +5,7 @@ import { useProjectStore } from '@/stores/projectStore';
 import { Credits } from './Credits';
 import { Toasts } from './Toasts';
 import { TopBar } from './TopBar';
+import { useCloudSync } from './useCloudSync';
 import { MobileWorkspaceNav } from './WorkspaceNav';
 
 export function AppShell() {
@@ -21,6 +22,8 @@ export function AppShell() {
     if (projectId) void openProject(projectId);
     else closeProject();
   }, [projectId, openProject, closeProject]);
+
+  useCloudSync();
 
   // A new page begins at its top.
   useEffect(() => void main.current?.scrollTo(0, 0), [pathname]);

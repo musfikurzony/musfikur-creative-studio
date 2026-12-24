@@ -1,8 +1,9 @@
 import { openDB, type DBSchema, type IDBPDatabase } from 'idb';
+import type { SyncRecord } from '@/core/cloud/plan';
 import { toStorageError } from './errors';
 
 /** Raise when adding object stores. This is separate from the project's own schemaVersion. */
-const DB_VERSION = 4;
+const DB_VERSION = 5;
 
 // Metadata is typed as unknown on purpose: it may come from an older version of the app.
 interface StudioSchema extends DBSchema {
@@ -17,6 +18,8 @@ interface StudioSchema extends DBSchema {
   smallCopies: { key: string; value: Blob };
   /** Projects as they were before, by project and time. */
   versions: { key: [projectId: string, savedAt: number]; value: unknown };
+  /** What the cloud knows about each project. Empty for people without an account. */
+  cloudSync: { key: string; value: SyncRecord };
 }
 
 export interface StudioDatabase {
@@ -42,6 +45,7 @@ export function createDatabase(name = 'musfikur-creative-studio'): StudioDatabas
           db.createObjectStore('smallCopies');
           db.createObjectStore('versions');
         }
+        if (oldVersion < 5) db.createObjectStore('cloudSync', { keyPath: 'id' });
       },
       // Another tab wants to upgrade: step aside and reconnect on next use.
       blocking(_current, _blocked, event) {

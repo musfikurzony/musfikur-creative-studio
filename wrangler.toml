@@ -1,3 +1,9 @@
 name = "musfikur-creative-studio"
 compatibility_date = "2026-12-01"
 pages_build_output_dir = "dist"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "musfikur-creative-studio"
+database_id = "b6c44d7f-af7f-4e1b-99b8-3787f510fd4c"
+migrations_dir = "migrations"

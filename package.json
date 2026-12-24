@@ -1,7 +1,7 @@
 {
   "name": "musfikur-creative-studio",
   "private": true,
-  "version": "0.15.0",
+  "version": "0.16.0",
   "description": "Browser-based audio and video editing platform. Create. Edit. Visualize.",
   "author": "Musfikur Rahman",
   "type": "module",
@@ -13,14 +13,14 @@
     "models": "node scripts/models.mjs",
     "build": "node scripts/models.mjs --optional && npm run licenses && tsc -b && vite build",
     "licenses": "node scripts/licenses.mjs",
-    "preview": "vite preview",
+    "preview": "wrangler d1 migrations apply DB --local && wrangler pages dev dist --port 4173 --binding SIGNUP_CODE=local-test",
     "typecheck": "tsc -b",
     "lint": "eslint .",
     "test": "vitest run",
     "test:watch": "vitest",
     "e2e": "playwright test",
     "check": "npm run lint && npm run test && npm run build",
-    "deploy": "npm run models && npm run build && wrangler pages deploy --branch main"
+    "deploy": "npm run models && npm run build && wrangler d1 migrations apply DB --remote && wrangler pages deploy --branch main"
   },
   "dependencies": {
     "@fontsource-variable/archivo": "^5.3.1",
@@ -44,6 +44,7 @@
     "zustand": "^5.1.1"
   },
   "devDependencies": {
+    "@cloudflare/workers-types": "^5.20261217.1",
     "@eslint/js": "^10.0.1",
     "@playwright/test": "^1.63.0",
     "@tailwindcss/vite": "^4.3.5",
